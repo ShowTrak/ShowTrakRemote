@@ -17,8 +17,12 @@
 
 import type {
   Capabilities,
+  ClientDetail,
   ClientView,
   GroupView,
+  HistorySample,
+  NamedHistorySeries,
+  RpcResult,
   ScriptView,
   TagView,
 } from '@showtrak/server-sdk';
@@ -72,6 +76,15 @@ export interface Controller {
   updateClient(uuid: string, changes: Record<string, unknown>): Promise<{ ok: boolean }>;
 
   refreshCapabilities(): Promise<Capabilities>;
+
+  // Detail reads. Optional because the demo controller has no server behind it
+  // to read from — the detail screen checks for them and shows what it has from
+  // the live cache instead, rather than the demo faking a history it invented.
+  getClientDetail?(uuid: string): Promise<RpcResult<ClientDetail | null>>;
+  getClientHistory?(uuid: string): Promise<RpcResult<HistorySample[]>>;
+  getClientApplicationHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
+  getClientUsbHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
+  getClientDisplayHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
 }
 
 // A workspace with enough variety that every visual state has something to show:
