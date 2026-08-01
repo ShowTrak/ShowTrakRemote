@@ -5,18 +5,68 @@
 // watching a status grid through a cue is not touching the screen, and a phone
 // that blanks itself mid-show is a phone they stop trusting.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSession } from '../src/state/hooks';
 import { Backdrop } from '../src/ui/backdrop';
+import { BootScreen } from '../src/ui/boot';
+import { ReadHistory } from '../src/lib/history';
 import { Colours, NavigationColours } from '../src/ui/theme';
 
 const KEEP_AWAKE_TAG = 'showtrak-session';
+
+// Hold the native splash until the app has something real to show. Failing is
+// harmless — it only means the splash hides on its own schedule — so the promise
+// is deliberately swallowed rather than allowed to reject at module scope.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * Wait until the first screen would be worth looking at.
+ *
+ * Stored history is the thing worth waiting for: it decides whether the operator
+ * sees their usual server immediately or an empty list that fills in a moment
+ * later. The second read looks like "no servers", which is the worst possible
+ * first impression for an app whose entire job is finding servers.
+ *
+ * Capped, because storage on a cold boot is occasionally slow and a splash that
+ * never lifts is worse than a list that arrives late.
+ */
+const BOOT_TIMEOUT_MS = 2500;
+
+function useBootReady(): boolean {
+  const [Ready, SetReady] = useState(false);
+
+  useEffect(() => {
+    let Cancelled = false;
+    const Finish = () => {
+      if (Cancelled) return;
+      Cancelled = true;
+      SetReady(true);
+      void SplashScreen.hideAsync().catch(() => {});
+    };
+
+    const Timer = setTimeout(Finish, BOOT_TIMEOUT_MS);
+    void ReadHistory()
+      .catch(() => [])
+      .then(() => {
+        clearTimeout(Timer);
+        Finish();
+      });
+
+    return () => {
+      Cancelled = true;
+      clearTimeout(Timer);
+    };
+  }, []);
+
+  return Ready;
+}
 
 function KeepAwakeWhileConnected() {
   const { status } = useSession();
@@ -48,6 +98,17 @@ const Styles = StyleSheet.create({
 });
 
 export default function RootLayout() {
+  const Ready = useBootReady();
+
+  if (!Ready) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <BootScreen />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

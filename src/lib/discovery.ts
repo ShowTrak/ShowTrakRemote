@@ -13,9 +13,12 @@
 //   error. So "found nothing" is ambiguous and must never be presented as
 //   "there are no servers".
 //
-//   Android's NsdManager is unreliable across OEMs, and the emulator is NAT'd
-//   away from the host's network entirely, so discovery there finds nothing even
-//   when everything is configured correctly.
+//   Android needs the DNSSD backend, not the default NsdManager one. See
+//   ANDROID_IMPL below — the default silently returns EMPTY TXT records, which
+//   for this app means every server is found and then discarded.
+//
+//   The Android emulator is NAT'd away from the host's network entirely, so
+//   discovery finds nothing there however correct the code is.
 //
 // Both roads lead to the same conclusion: manual entry is not a fallback, it is
 // a first-class path.
@@ -31,7 +34,7 @@ export const DISCOVERY_HINT_DELAY_MS = 6000;
 type Listener = (servers: DiscoveredServer[]) => void;
 
 interface ZeroconfLike {
-  scan(type: string, protocol: string): void;
+  scan(type: string, protocol: string, domain?: string, implType?: string): void;
   stop(): void;
   removeDeviceListeners(): void;
   addDeviceListeners(): void;
@@ -45,6 +48,25 @@ interface ZeroconfLike {
  * Returns a stop function. Results accumulate and are re-emitted whole on every
  * change, so a caller can render straight from the callback without diffing.
  */
+/**
+ * Android's mDNS backend. `DNSSD` (rx2dnssd), NOT the library's `NSD` default.
+ *
+ * react-native-zeroconf's NsdManager implementation decodes every TXT value with
+ * `new String(bytes, "UTF_8")`. Java's charset is spelled `UTF-8`, with a
+ * hyphen — so that call throws UnsupportedEncodingException for EVERY key, the
+ * exception is swallowed into an error event, and the TXT map arrives empty.
+ *
+ * Empty TXT is fatal here rather than merely lossy: the server's identity lives
+ * in TXT, and a record without one is dropped (there would be no stable key to
+ * remember it by). The symptom is exact and was reported as such — iOS finds
+ * servers, Android finds none — because iOS resolves TXT through a different
+ * native path that has no such bug.
+ *
+ * DNSSD reads the same values as strings directly and is unaffected. It also
+ * happens to be the more reliable of the two across OEMs.
+ */
+const ANDROID_IMPL = 'DNSSD';
+
 export function StartDiscovery(onChange: Listener): () => void {
   const Found = new Map<string, DiscoveredServer>();
   let Instance: ZeroconfLike;
@@ -88,7 +110,9 @@ export function StartDiscovery(onChange: Listener): () => void {
 
   try {
     Instance.addDeviceListeners();
-    Instance.scan(SERVICE_TYPE, 'tcp');
+    // The domain argument has to be passed explicitly to reach the fourth: it is
+    // the library's own default, restated here only so implType can follow it.
+    Instance.scan(SERVICE_TYPE, 'tcp', 'local.', ANDROID_IMPL);
   } catch {
     return () => {};
   }
@@ -121,7 +145,8 @@ export function EmptyDiscoveryHint(): string {
     );
   }
   return (
-    'Nothing found yet. Discovery needs the phone and the server on the same network, ' +
-    'and does not work at all in an emulator. Use Enter address manually.'
+    'Nothing found yet. Discovery needs this device and the server on the same Wi-Fi ' +
+    'network — a wired server on a different VLAN will not appear, and an emulator ' +
+    'never will. Use Enter address manually.'
   );
 }

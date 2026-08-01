@@ -23,7 +23,7 @@
     "android": {
       "package": "io.showtrak.remote",
       "adaptiveIcon": {
-        "backgroundColor": "#101014",
+        "backgroundColor": "#8b0fd6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -49,7 +49,17 @@
         {
           "cameraPermission": "Scan a pairing code shown on your ShowTrak server."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#0c091c",
+          "resizeMode": "contain"
+        }
       ]
-    ]
+    ],
+    "primaryColor": "#8b0fd6"
   }
 }

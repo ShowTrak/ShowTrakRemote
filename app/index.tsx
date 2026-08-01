@@ -16,8 +16,10 @@
 //   and the operator needs the other door to be visible, not discovered.
 
 import { useCallback, useEffect, useState } from 'react';
+import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 import {
   DISCOVERY_HINT_DELAY_MS,
@@ -178,22 +180,67 @@ export default function DiscoverScreen() {
 
       <SectionTitle>Other ways in</SectionTitle>
       <Button label="Enter address manually" onPress={() => router.push('/manual')} />
-      <Button
-        label="Explore demo workspace"
-        onPress={() => {
-          Session.startDemo();
-          router.push('/(connected)/clients');
-        }}
-      />
-      <Muted>
-        The demo workspace is a canned set of clients with no server behind it — useful for finding
-        your way around before a show.
-      </Muted>
+
+      {/* Demo mode is for whoever signs the app off, not for operators. It is
+          reached by long-pressing the version line below rather than by a
+          button: a reviewer can be told how in one sentence, and nobody using
+          this at a show will ever find it by accident and wonder why their
+          workspace is full of machines that do not exist. */}
+      <DemoUnlock />
     </ScrollScreen>
   );
 }
 
+/**
+ * The version line, and the way in to demo mode.
+ *
+ * A long press rather than a tap count: it is a single deliberate gesture, it
+ * cannot be reached by mistake, and it is one sentence to explain in review
+ * notes. The haptic on unlock is the only feedback — there is no visible hint,
+ * which is the point.
+ */
+function DemoUnlock() {
+  const [Unlocked, SetUnlocked] = useState(false);
+  const Version = Constants.expoConfig?.version ?? '';
+
+  if (Unlocked) {
+    return (
+      <>
+        <Button
+          label="Open demo workspace"
+          onPress={() => {
+            Session.startDemo();
+            router.push('/(connected)/clients');
+          }}
+        />
+        <Text style={Styles.Version}>Demo mode · no server, canned data</Text>
+      </>
+    );
+  }
+
+  return (
+    <Pressable
+      onLongPress={() => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        SetUnlocked(true);
+      }}
+      delayLongPress={1200}
+      // Deliberately not announced as a button: it is a version label, and to
+      // anyone who has not been told otherwise that is all it is.
+      accessibilityRole="text"
+    >
+      <Text style={Styles.Version}>ShowTrak Remote {Version}</Text>
+    </Pressable>
+  );
+}
+
 const Styles = StyleSheet.create({
+  Version: {
+    color: Colours.TextFaint,
+    fontSize: FontSize.Caption,
+    textAlign: 'center',
+    paddingVertical: Spacing.Medium,
+  },
   Searching: {
     flexDirection: 'row',
     alignItems: 'center',
