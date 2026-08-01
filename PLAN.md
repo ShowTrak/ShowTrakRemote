@@ -302,7 +302,9 @@ depends on.
 
 Render a QR code in the paired-devices settings pane encoding
 `{ host, port, pairingCode }`, where `pairingCode` is **single-use and short-lived
-(60s)**, held in memory only. The app scans it and exchanges the code for a device
+(60s)**, held in memory only. No new dependency: the server already carries a
+dependency-free QR generator (`UI/js/app/lib/qr-svg.ts`) behind the Web UI
+address modal. The app scans it and exchanges the code for a device
 token by the same path as a PIN.
 
 PIN entry stays the primary, always-available route. QR exists because typing an
@@ -803,7 +805,7 @@ No CI coverage gate, consistent with the other repos.
 
 | Phase | Repo | Work | Done when |
 | --- | --- | --- | --- |
-| **0a** | ShowTrakServer | PIN pairing on `/sdk`; `RemoteDevices` table + repository; paired-devices pane with working revoke; QR pairing codes; `SDK_ALLOW_REMOTE_PAIRING`; `ControlService.Identify`; enriched TXT | A scripted socket.io client pairs by PIN and by QR code, reconnects with the token, survives a restart, and is revoked mid-session. CI green. |
+| **0a** ✅ | ShowTrakServer | PIN pairing on `/sdk`; `RemoteDevices` table + repository; paired-devices pane with working revoke; QR pairing codes; `SDK_ALLOW_REMOTE_PAIRING`; `ControlService.Identify`; enriched TXT | A scripted socket.io client pairs by PIN and by QR code, reconnects with the token, survives a restart, and is revoked mid-session. CI green. |
 | **0b** | ShowTrakServer | Extract capability engine to `RemoteAccess`; `rpc` on `/sdk`; Remote Permissions settings; grown push/read allowlists | The equivalence test proves the refactor changed no Web UI decision; a device token can mutate exactly what its permissions and mode allow, and an API key still cannot use `rpc` at all. CI green. |
 | **1** | ShowTrakServer-SDK-TS | 1.2.0 pairing + discovery types + identify; then 1.3.0 typed management API + `getCapabilities()` | Both flows exercised through the SDK's public API against a fake server. CI green, published. |
 | **2** | ShowTrakRemote | Scaffolding + CI; **validate Metro resolves the SDK on day one**; discovery, manual entry, PIN + QR pairing, history, connect; live client grid | A real phone discovers a real server, pairs both ways, and shows a live status grid that updates on server change. |
