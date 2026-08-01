@@ -10,6 +10,10 @@ and deleted once the work is done (same convention as the server's old
 **All open decisions were settled on 2026-08-01 — see §13.** Nothing in this plan
 is waiting on an answer.
 
+**Progress:** phases 0a, 0b, 1, 2 and 3 are done and verified end to end against
+a real server. Phase 4 (management screens beyond groups), phase 5 (polish) and
+phase 6 (store builds) remain — see §12.
+
 ---
 
 ## 1. Scope
