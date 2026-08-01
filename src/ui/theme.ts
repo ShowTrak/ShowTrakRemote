@@ -73,6 +73,35 @@ export const Tile = {
 /** Width of the vertical group label bar. Web UI: `.GROUP_TITLE_CLICKABLE`. */
 export const GroupLabelWidth = 30;
 
+// 44pt is Apple's minimum touch target and Android's is 48dp. Show work is done
+// while moving, in the dark, so the floor is the larger of the two. This is one
+// of the places the phone deliberately overrides the desktop: a 220pt tile
+// designed for a mouse is not the same object as one designed for a thumb.
+export const MinTouchTarget = 48;
+
+/**
+ * The width below which the app uses the Web UI's MOBILE layout rather than its
+ * desktop one — the same 768px the stylesheet's `@media` query uses.
+ *
+ * Matching the breakpoint matters more than the number itself: an operator who
+ * has seen the Web UI on their phone has already learned that layout, and a
+ * tablet that reflows at a different point to the browser on the same device is
+ * a needless difference to explain.
+ */
+export const PhoneBreakpoint = 768;
+
+/**
+ * Compact row geometry, from the Web UI's `body.compact-mode` tile.
+ *
+ * The stylesheet uses 36px. This uses the app's touch-target floor instead: the
+ * browser tile is a mouse target and this is a thumb target, and 36pt in the
+ * dark at the side of a stage is the one place matching the desktop exactly
+ * would be the wrong call.
+ */
+export const CompactRow = {
+  Height: MinTouchTarget,
+} as const;
+
 export const Spacing = {
   Tight: 4,
   Small: 8,
@@ -86,12 +115,6 @@ export const Radius = {
   Medium: 10,
   Large: 18,
 } as const;
-
-// 44pt is Apple's minimum touch target and Android's is 48dp. Show work is done
-// while moving, in the dark, so the floor is the larger of the two. This is one
-// of the places the phone deliberately overrides the desktop: a 220pt tile
-// designed for a mouse is not the same object as one designed for a thumb.
-export const MinTouchTarget = 48;
 
 export const FontSize = {
   Caption: 12,

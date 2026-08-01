@@ -785,6 +785,33 @@ deliberately narrow mirror and does not declare them. Widening it is additive an
 carries no server change — but it is SDK work, so it lands as a 1.3.0 release
 before the UI can use it.
 
+**Two layouts, not one.** The Web UI switches to a distinct mobile view under
+768px, and Remote switches at the same breakpoint for the same reasons — an
+operator who has seen the Web UI on their phone has already learned that layout.
+
+| | Tablet and above | Phone (<768px) |
+| --- | --- | --- |
+| Groups | Vertical label rail beside the tiles | Horizontal header above them |
+| Entities | Fixed 220×100 tiles flowing in rows | Full-width compact rows, one per line |
+| Tile detail | Hostname, IP, CPU/RAM bars | Name and state only — detail is one tap away |
+
+A column of 100pt cards on a phone means scrolling past four machines to see the
+fifth, and the question a phone is held to answer is "is anything wrong", not
+"what is the RAM figure on stage-left". The compact row keeps the parts that
+answer it: the status colour, the degradation reason, the offline counter.
+
+The one deliberate divergence is height. The Web UI's compact tile is 36px; the
+app uses its 48pt touch floor instead, because the browser tile is a mouse target
+and this is a thumb target in the dark.
+
+**A tag filter sits above both.** Tags are the operator's own cross-cutting
+collections — the one grouping that does not follow the group tree — so a chip
+strip pinned to the top of the workspace is the fastest route from a hundred
+machines to the four that matter. Counts come from the whole workspace rather
+than the filtered view, so they describe the tag rather than the filter. This is
+an addition to the Web UI, not a reproduction of it: it earns its place because a
+phone screen holds a fraction of what a desk monitor does.
+
 **Not a licence to reimplement Bootstrap.** The goal is that the workspace view
 is recognisable, not that the app is a pixel copy. Where the two conflict —
 touch targets, safe areas, one-handed reach, the stale banner — the phone wins,

@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { STATUS_COLOURS, type ClientStatus, type ClientView } from '@showtrak/server-sdk';
 
-import { Colours, FontSize, Radius, Spacing, Tile } from './theme';
+import { Colours, CompactRow, FontSize, Radius, Spacing, Tile } from './theme';
 
 /** Human wording for a status. Short enough to read at a glance, in the dark. */
 export const StatusLabel: Record<ClientStatus, string> = {
@@ -177,7 +177,95 @@ export function StatusTile({
   );
 }
 
+/**
+ * The phone row — the Web UI's compact tile.
+ *
+ * Full width, one per line, name on the left and state on the right. The Web UI
+ * switches to this below 768px and hides the hostname, IP and vitals with it:
+ * on a narrow screen a column of 100pt cards means scrolling past four machines
+ * to see the fifth, and the question being asked on a phone is "is anything
+ * wrong", not "what is the RAM figure on stage-left".
+ *
+ * The detail is one tap away rather than gone.
+ */
+export function CompactStatusRow({
+  client,
+  status,
+  onPress,
+}: {
+  client: ClientView;
+  status: ClientStatus;
+  onPress?: () => void;
+}) {
+  const Label =
+    (client.Nickname || '').trim() || (client.Hostname || '').trim() || client.Slug || '';
+  const Warning = (client.DegradedWarnings || [])[0];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        Styles.Row,
+        { backgroundColor: STATUS_COLOURS[status] },
+        client.Identifying && Styles.TileIdentifying,
+        pressed && Styles.TilePressed,
+      ]}
+    >
+      <View style={Styles.RowLeft}>
+        <StatusDot status={status} />
+        <Text style={Styles.RowName} numberOfLines={1}>
+          {Label}
+        </Text>
+      </View>
+
+      {client.Identifying ? (
+        <Text style={[Styles.RowState, Styles.Identifying]}>Identifying…</Text>
+      ) : status === 'DEGRADED' ? (
+        // Still the reason rather than the word, truncated — it is the only
+        // thing on this row that says what to go and do.
+        <Text style={[Styles.RowState, Styles.WarningText]} numberOfLines={1}>
+          {Warning || 'Degraded'}
+        </Text>
+      ) : status === 'OFFLINE' && client.LastSeen ? (
+        <OfflineCounter since={client.LastSeen} />
+      ) : (
+        <Text style={Styles.RowState}>{StatusLabel[status]}</Text>
+      )}
+    </Pressable>
+  );
+}
+
 const Styles = StyleSheet.create({
+  Row: {
+    minHeight: CompactRow.Height,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.Small,
+    borderRadius: Radius.Small,
+    borderWidth: 1,
+    borderColor: Colours.Border,
+    paddingHorizontal: Spacing.Medium,
+  },
+  RowLeft: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Small,
+  },
+  RowName: {
+    flexShrink: 1,
+    color: Colours.Text,
+    fontSize: FontSize.Body,
+    fontWeight: '700',
+  },
+  RowState: {
+    flexShrink: 0,
+    color: Colours.Text,
+    fontSize: FontSize.Caption,
+  },
   Dot: {
     width: 10,
     height: 10,

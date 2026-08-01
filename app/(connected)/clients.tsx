@@ -1,10 +1,20 @@
 // The workspace — the screen this app exists for.
 //
-// Laid out the way the ShowTrak Web UI lays it out: clients grouped under their
-// group, each group introduced by a vertical label bar down its left edge (see
-// PLAN.md §8.8). A flat list of every entity would be easier to build and would
-// throw away the structure the operator built the workspace around — the groups
-// ARE how they think about the rig.
+// Two layouts, switching at the same 768px the Web UI's own stylesheet switches
+// at (PLAN.md §8.8):
+//
+//   TABLET and above — groups behind a vertical label rail, fixed 220x100 tiles
+//   flowing in rows. The desktop layout.
+//
+//   PHONE — a single column, each group introduced by a horizontal header, and
+//   compact full-width rows instead of cards. This is what the Web UI does under
+//   `body.mobile-view`, and for the same reason: a column of 100pt cards means
+//   scrolling past four machines to see the fifth, when the question a phone is
+//   held to answer is "is anything wrong".
+//
+// Above both sits the tag filter. Tags are the operator's own cross-cutting
+// collections — the one grouping that does not follow the group tree — so they
+// are the fastest route from a hundred machines to the four that matter.
 //
 // Every entity the server projects as a client appears here: real clients,
 // monitoring targets, dummy clients and FreeKiosk terminals. They share one slug
@@ -13,58 +23,169 @@
 
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DeriveClientStatus } from '@showtrak/server-sdk';
+import {
+  LayoutChangeEvent,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { DeriveClientStatus, type ClientView } from '@showtrak/server-sdk';
 
 import { BuildSections, type Section } from '../../src/lib/sections';
-import { useClients, useGroups, useSession } from '../../src/state/hooks';
+import { useClients, useGroups, useSession, useTags } from '../../src/state/hooks';
 import { Session } from '../../src/state/session';
 import { EmptyState } from '../../src/ui/components';
-import { StatusDot, StatusTile, StatusLabel } from '../../src/ui/status';
-import { Colours, FontSize, GroupLabelWidth, Radius, Spacing } from '../../src/ui/theme';
+import { CompactStatusRow, StatusDot, StatusLabel, StatusTile } from '../../src/ui/status';
+import { ALL_TAGS, TagFilter } from '../../src/ui/tag-filter';
+import {
+  Colours,
+  FontSize,
+  GroupLabelWidth,
+  PhoneBreakpoint,
+  Radius,
+  Spacing,
+} from '../../src/ui/theme';
 
 export default function ClientsScreen() {
   const Clients = useClients();
   const Groups = useGroups();
+  const Tags = useTags();
   const { stale } = useSession();
+  const { width } = useWindowDimensions();
+  const Phone = width < PhoneBreakpoint;
 
-  const Sections = useMemo(() => BuildSections(Clients, Groups), [Clients, Groups]);
+  const [SelectedTag, SetSelectedTag] = useState<string | null>(ALL_TAGS);
+  const Controller = Session.getController();
+
+  // Counted from the whole workspace, not the filtered view, so the numbers on
+  // the chips stay put as the selection changes. A count that moved when you
+  // filtered by it would be describing the filter, not the tag.
+  //
+  // Clients is a dependency because membership is derived from it — a machine
+  // coming online changes what a group-scoped tag covers.
+  const TagCounts = useMemo(() => {
+    const Counts = new Map<string, number>();
+    for (const Tag of Tags) {
+      const Slug = Tag.Slug || String(Tag.TagID);
+      Counts.set(Slug, Controller?.getTagMembers(Slug).length ?? 0);
+    }
+    return Counts;
+  }, [Tags, Clients, Controller]);
+
+  const Visible = useMemo(() => {
+    if (!SelectedTag) return Clients;
+    const Members = new Set(
+      (Controller?.getTagMembers(SelectedTag) ?? []).map((Member) => Member.UUID)
+    );
+    return Clients.filter((Client) => Members.has(Client.UUID));
+  }, [Clients, SelectedTag, Controller]);
+
+  const Sections = useMemo(() => BuildSections(Visible, Groups), [Visible, Groups]);
+
+  const Filter = (
+    <TagFilter tags={Tags} selected={SelectedTag} counts={TagCounts} onSelect={SetSelectedTag} />
+  );
 
   if (!Clients.length) {
     return (
-      <ScrollView style={Styles.Screen} contentContainerStyle={Styles.Content}>
-        <EmptyState
-          title={stale ? 'Not connected' : 'No clients yet'}
-          body={
-            stale
-              ? 'The connection dropped before any state arrived.'
-              : 'This workspace has no clients, monitoring targets or terminals set up yet.'
-          }
-        />
-      </ScrollView>
+      <View style={Styles.Screen}>
+        {Filter}
+        <ScrollView contentContainerStyle={Styles.Content}>
+          <EmptyState
+            title={stale ? 'Not connected' : 'No clients yet'}
+            body={
+              stale
+                ? 'The connection dropped before any state arrived.'
+                : 'This workspace has no clients, monitoring targets or terminals set up yet.'
+            }
+          />
+        </ScrollView>
+      </View>
     );
   }
 
   return (
-    <ScrollView style={Styles.Screen} contentContainerStyle={Styles.Content}>
-      {Sections.map((Section_) => (
-        <GroupSection key={Section_.key} section={Section_} />
-      ))}
-    </ScrollView>
+    <View style={Styles.Screen}>
+      {Filter}
+      <ScrollView contentContainerStyle={Styles.Content}>
+        {Sections.length === 0 ? (
+          <EmptyState
+            title="Nothing in this tag"
+            body="No client currently falls under the selected tag. Choose All to see the whole workspace."
+          />
+        ) : (
+          Sections.map((Section_) =>
+            Phone ? (
+              <PhoneGroup key={Section_.key} section={Section_} />
+            ) : (
+              <TabletGroup key={Section_.key} section={Section_} />
+            )
+          )
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
-function GroupSection({ section }: { section: Section }) {
+/** Status roll-up for a section, or null for the ungrouped catch-all. */
+function useSectionStatus(section: Section) {
   const Controller = Session.getController();
   // A group is only healthy when every member is up — the SDK owns that
   // precedence so the phone and the desk agree on the colour.
-  const Status = section.slug ? (Controller?.getGroupStatus(section.slug) ?? 'OFFLINE') : null;
+  return section.slug ? (Controller?.getGroupStatus(section.slug) ?? 'OFFLINE') : null;
+}
+
+function OpenClient(client: ClientView) {
+  router.push(`/(connected)/client/${encodeURIComponent(client.Slug || client.UUID)}`);
+}
+
+/**
+ * Phone: a horizontal header above a stack of compact rows.
+ *
+ * The Web UI de-rotates its group rail into exactly this on a narrow screen — a
+ * vertical label beside a single-column list wastes the width the list needs
+ * most.
+ */
+function PhoneGroup({ section }: { section: Section }) {
+  const Status = useSectionStatus(section);
+
+  return (
+    <View style={Styles.PhoneSection}>
+      <View style={Styles.PhoneHeader}>
+        {Status ? <StatusDot status={Status} /> : null}
+        <Text style={Styles.PhoneHeaderText} numberOfLines={1}>
+          {section.title}
+        </Text>
+        <Text style={Styles.PhoneHeaderCount}>
+          {section.members.length}
+          {Status ? ` · ${StatusLabel[Status]}` : ''}
+        </Text>
+      </View>
+
+      <View style={Styles.PhoneRows}>
+        {section.members.map((Client) => (
+          <CompactStatusRow
+            key={Client.UUID}
+            client={Client}
+            status={DeriveClientStatus(Client)}
+            onPress={() => OpenClient(Client)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Tablet and above: the desktop layout, vertical rail and all. */
+function TabletGroup({ section }: { section: Section }) {
+  const Status = useSectionStatus(section);
 
   // A rotated view keeps its ORIGINAL box for layout: its width becomes the
   // vertical extent on screen. There is no way to say "as tall as my parent"
   // for that, so the section's measured height is fed back in — otherwise a long
-  // group name on a one-row group runs past the bar and over the group below,
-  // which is exactly what the first attempt did.
+  // group name on a one-row group runs past the bar and over the group below.
   const [BarHeight, SetBarHeight] = useState(0);
   const Measure = (Event: LayoutChangeEvent) => {
     const Height = Math.round(Event.nativeEvent.layout.height);
@@ -73,7 +194,6 @@ function GroupSection({ section }: { section: Section }) {
 
   return (
     <View style={Styles.Section}>
-      {/* The vertical label bar. Unmistakably ShowTrak, and it costs 30pt. */}
       <View style={Styles.GroupLabel}>
         <View
           style={[
@@ -101,9 +221,7 @@ function GroupSection({ section }: { section: Section }) {
               key={Client.UUID}
               client={Client}
               status={DeriveClientStatus(Client)}
-              onPress={() =>
-                router.push(`/(connected)/client/${encodeURIComponent(Client.Slug || Client.UUID)}`)
-              }
+              onPress={() => OpenClient(Client)}
             />
           ))}
         </View>
@@ -121,6 +239,37 @@ const Styles = StyleSheet.create({
     gap: Spacing.Medium,
     paddingBottom: Spacing.XLarge * 2,
   },
+
+  // --- Phone ---------------------------------------------------------------
+  PhoneSection: {
+    gap: Spacing.Small,
+  },
+  PhoneHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Small,
+    backgroundColor: Colours.SurfaceRaised,
+    borderRadius: Radius.Small,
+    paddingHorizontal: Spacing.Medium,
+    paddingVertical: Spacing.Small,
+  },
+  PhoneHeaderText: {
+    flex: 1,
+    color: Colours.Text,
+    fontSize: FontSize.Caption,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  PhoneHeaderCount: {
+    color: Colours.TextFaint,
+    fontSize: FontSize.Caption,
+  },
+  PhoneRows: {
+    gap: Spacing.Tight + 2,
+  },
+
+  // --- Tablet and above ----------------------------------------------------
   Section: {
     flexDirection: 'row',
     gap: Spacing.Small,

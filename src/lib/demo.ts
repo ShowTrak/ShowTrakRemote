@@ -46,6 +46,7 @@ export interface Controller {
   getClientLabel(slug: string): string | undefined;
   getGroupStatus(slug: string): ReturnType<typeof DeriveClientStatus>;
   getTagStatus(slug: string): ReturnType<typeof DeriveClientStatus>;
+  getTagMembers(slug: string): ClientView[];
   getAllStatus(): ReturnType<typeof DeriveClientStatus>;
   isConnected(): boolean;
   disconnect(): void;
@@ -259,6 +260,19 @@ export function CreateDemoController(onChange: () => void): Controller {
     return { ok: true, detail };
   };
 
+  // The demo tags are group-scoped, so membership is the union of their groups.
+  // Deliberately simpler than the SDK's real scope walk: this exists to make the
+  // filter demonstrable, not to be a second implementation of the rules.
+  const MembersOfTag = (slug: string) => {
+    const Tag = DEMO_TAGS.find((Entry) => Entry.Slug === slug);
+    const Scope = (Tag as { Scope?: { Groups?: number[] } } | undefined)?.Scope;
+    if (!Scope) return [];
+    const Groups_ = Scope.Groups || [];
+    return Clients.filter(
+      (Entry) => typeof Entry.GroupID === 'number' && Groups_.includes(Entry.GroupID)
+    );
+  };
+
   const MembersOfGroup = (slug: string) => {
     const Group = Groups.find((Entry) => Entry.Slug === slug);
     if (!Group) return [];
@@ -309,7 +323,8 @@ export function CreateDemoController(onChange: () => void): Controller {
       return Client ? ClientLabel(Client) : undefined;
     },
     getGroupStatus: (slug) => Aggregate(MembersOfGroup(slug)),
-    getTagStatus: () => Aggregate(Clients),
+    getTagStatus: (slug) => Aggregate(MembersOfTag(slug)),
+    getTagMembers: (slug) => MembersOfTag(slug),
     getAllStatus: () => Aggregate(Clients),
     isConnected: () => true,
     disconnect: () => {},
