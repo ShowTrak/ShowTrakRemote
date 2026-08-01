@@ -15,8 +15,10 @@
 
 import { useEffect } from 'react';
 import { Redirect, Tabs, router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { BlurView } from 'expo-blur';
 
 import { useMode, useSession } from '../../src/state/hooks';
 import { Session } from '../../src/state/session';
@@ -71,15 +73,40 @@ export default function ConnectedLayout() {
       ) : null}
       <Tabs
         screenOptions={{
-          headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
+          ...Platform.select({
+            ios: {
+              headerTransparent: true,
+              headerBlurEffect: 'systemChromeMaterialDark' as const,
+              headerShadowVisible: false,
+            },
+            default: {
+              headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
+            },
+          }),
           headerTintColor: Colours.Text,
           headerTitleStyle: { fontWeight: '700' },
           // The tab bar stays native: platform blur, platform metrics. A
           // web-styled nav bar on a phone reads as a website in a wrapper.
-          tabBarStyle: {
-            backgroundColor: 'rgba(12, 9, 28, 0.92)',
-            borderTopColor: Colours.Border,
-          },
+          //
+          // Transparent on iOS so the system blur behind it does the work —
+          // content scrolling under a frosted bar is a large part of what makes
+          // an app feel like it belongs on the device.
+          tabBarStyle: Platform.select({
+            ios: {
+              position: 'absolute' as const,
+              backgroundColor: 'transparent',
+              borderTopWidth: 0,
+            },
+            default: { backgroundColor: 'rgba(12, 9, 28, 0.92)', borderTopColor: Colours.Border },
+          }),
+          tabBarBackground: () =>
+            Platform.OS === 'ios' ? (
+              <BlurView
+                tint="systemChromeMaterialDark"
+                intensity={80}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null,
           tabBarActiveTintColor: Colours.Accent,
           tabBarInactiveTintColor: Colours.TextMuted,
           // Transparent so the gradient below shows through every tab.

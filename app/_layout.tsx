@@ -10,7 +10,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as SplashScreen from 'expo-splash-screen';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSession } from '../src/state/hooks';
@@ -122,7 +122,25 @@ export default function RootLayout() {
             screenOptions={{
               // Native header and transitions — the chrome is the platform's, the
               // workspace inside it is ShowTrak's (PLAN.md §8.8).
-              headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
+              //
+              // On iOS the header is transparent over a system blur and the title
+              // is a large title that collapses on scroll. Both come free from the
+              // platform and are most of what makes a screen read as an iOS app
+              // rather than a styled canvas; faking either is exactly the
+              // "website in a wrapper" impression the plan warns against.
+              ...Platform.select({
+                ios: {
+                  headerLargeTitle: true,
+                  headerTransparent: true,
+                  headerBlurEffect: 'systemChromeMaterialDark' as const,
+                  headerShadowVisible: false,
+                  headerLargeTitleShadowVisible: false,
+                  headerLargeStyle: { backgroundColor: 'transparent' },
+                },
+                default: {
+                  headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
+                },
+              }),
               headerTintColor: Colours.Text,
               headerTitleStyle: { fontWeight: '700' },
               contentStyle: { backgroundColor: 'transparent' },

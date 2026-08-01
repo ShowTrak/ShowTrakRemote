@@ -92,7 +92,10 @@ export default function ClientsScreen() {
     return (
       <View style={Styles.Screen}>
         {Filter}
-        <ScrollView contentContainerStyle={Styles.Content}>
+        <ScrollView
+          contentContainerStyle={Styles.Content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
           <EmptyState
             title={stale ? 'Not connected' : 'No clients yet'}
             body={
@@ -109,7 +112,13 @@ export default function ClientsScreen() {
   return (
     <View style={Styles.Screen}>
       {Filter}
-      <ScrollView contentContainerStyle={Styles.Content}>
+      <ScrollView
+        contentContainerStyle={Styles.Content}
+        // See ScrollScreen: the iOS chrome is transparent over a blur, so the
+        // list insets itself rather than starting under the header.
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustsScrollIndicatorInsets
+      >
         {Sections.length === 0 ? (
           <EmptyState
             title="Nothing in this tag"

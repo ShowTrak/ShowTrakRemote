@@ -1,22 +1,189 @@
 // Show controls — the things that affect the whole workspace.
 //
-// Everything on this screen changes something for everyone, including whoever is
-// at the desk. So everything on it confirms first, and the confirmations say who
-// else is affected rather than just asking "are you sure".
+// On iOS this is a real SwiftUI `Form`: grouped inset sections, a system Toggle,
+// a segmented Picker, destructive-role buttons. Not a stack of custom views
+// styled to resemble one. A settings-shaped screen is exactly where an operator
+// expects platform furniture, and hand-rolling it is where an app starts to feel
+// like a website in a wrapper (PLAN.md §8.8 — native chrome, ShowTrak workspace).
 //
-// Server shutdown is deliberately absent. `ControlService` exposes it and the SDK
+// Android falls back to the shared components. Jetpack Compose equivalents exist
+// in @expo/ui, but they are a different API with different affordances, and
+// pretending one implementation covers both is how a screen ends up feeling
+// wrong on both.
+//
+// Everything here changes something for everyone including whoever is at the
+// desk, so everything confirms first and says who else is affected.
+//
+// Server shutdown is deliberately absent. ControlService exposes it and the SDK
 // wraps it, but closing the show server from a phone in a pocket is a footgun
 // with no matching use case — if it needs shutting down, someone is at it.
 
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  Host,
+  Form,
+  Section,
+  Button as NativeButton,
+  Toggle,
+  Picker,
+  Text as NativeText,
+  LabeledContent,
+} from '@expo/ui/swift-ui';
+import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
 import { useAlertsEnabled, useMode, useSession } from '../../src/state/hooks';
 import { Act, Session } from '../../src/state/session';
 import { Button, Card, Muted, ScrollScreen, SectionTitle } from '../../src/ui/components';
 import { Colours, FontSize, Spacing } from '../../src/ui/theme';
 
+const USE_SWIFT_UI = Platform.OS === 'ios';
+
 export default function ShowScreen() {
+  return USE_SWIFT_UI ? <NativeShowScreen /> : <FallbackShowScreen />;
+}
+
+/** Ask before anything that changes the workspace for everyone. */
+function Confirm(title: string, message: string, confirmLabel: string, run: () => void) {
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: confirmLabel, onPress: run },
+  ]);
+}
+
+// --- iOS ---------------------------------------------------------------------
+
+function NativeShowScreen() {
+  const Mode = useMode();
+  const AlertsEnabled = useAlertsEnabled();
+  const { server, demo, stale } = useSession();
+
+  return (
+    // useViewportSizeMeasurement lets the SwiftUI Form fill the screen; without
+    // it the host measures to its content and the form renders in a strip.
+    <Host style={Styles.Host} useViewportSizeMeasurement seedColor={Colours.Accent}>
+      <Form>
+        <Section title="Connected to">
+          {/* LabeledContent, not Button: these are facts. A tappable-looking row
+              that does nothing is worse than a plain one. */}
+          <LabeledContent label="Server">
+            <NativeText>{server?.name || 'Unknown server'}</NativeText>
+          </LabeledContent>
+          <LabeledContent label={demo ? 'Mode' : 'Address'}>
+            <NativeText>{demo ? 'Demo workspace' : `${server?.host}:${server?.port}`}</NativeText>
+          </LabeledContent>
+          {stale ? (
+            <LabeledContent label="State">
+              <NativeText>Showing last known</NativeText>
+            </LabeledContent>
+          ) : null}
+        </Section>
+
+        <Section
+          title="Mode"
+          footer={
+            Mode === 'SHOW'
+              ? 'Nothing can be edited while in Show mode. This is the safe state during a performance.'
+              : 'The workspace can be edited. Switch back to Show mode before the performance.'
+          }
+        >
+          {/* A segmented Picker rather than a button that toggles: the two modes
+              are peers, and a segmented control shows which one you are in as
+              well as what the other is. */}
+          <Picker
+            label="Server mode"
+            modifiers={[pickerStyle('segmented')]}
+            selection={Mode}
+            onSelectionChange={(Next) => {
+              if (Next === Mode) return;
+              Confirm(
+                Next === 'SHOW' ? 'Switch to Show mode?' : 'Switch to Edit mode?',
+                'This changes the mode for everyone, including the desk.',
+                'Switch',
+                () => void Act((Controller) => Controller.toggleMode())
+              );
+            }}
+          >
+            <NativeText modifiers={[tag('SHOW')]}>Show</NativeText>
+            <NativeText modifiers={[tag('EDIT')]}>Edit</NativeText>
+          </Picker>
+        </Section>
+
+        <Section
+          title="Alerts"
+          footer="When off, alert rules still evaluate but their actions (sounds, emails, OSC) do not fire."
+        >
+          <Toggle
+            label="Alert actions"
+            isOn={AlertsEnabled}
+            onIsOnChange={(On) => {
+              if (!On) {
+                Confirm(
+                  'Turn alert actions off?',
+                  'Nobody will be notified of a fault until they are turned back on.',
+                  'Turn off',
+                  () => void Act((Controller) => Controller.alertsOff())
+                );
+                return;
+              }
+              void Act((Controller) => Controller.alertsOn());
+            }}
+          />
+        </Section>
+
+        <Section title="Workspace">
+          <NativeButton
+            systemImage="power"
+            label="Wake everything"
+            onPress={() =>
+              Confirm(
+                'Wake every client?',
+                'Sends a wake packet to every machine in the workspace.',
+                'Wake all',
+                () => void Act((Controller) => Controller.wolAll())
+              )
+            }
+          />
+          <NativeButton
+            systemImage="square.and.arrow.down"
+            label="Save show"
+            onPress={() =>
+              Confirm(
+                'Save the show file?',
+                'Writes the current workspace to the show file on the server.',
+                'Save',
+                () => void Act((Controller) => Controller.saveShow())
+              )
+            }
+          />
+        </Section>
+
+        <Section title="Session">
+          <NativeButton
+            role="destructive"
+            systemImage="xmark.circle"
+            label="Disconnect"
+            onPress={() =>
+              Confirm(
+                'Disconnect?',
+                'This device stays paired — you can reconnect from the server list without the PIN.',
+                'Disconnect',
+                () => {
+                  Session.disconnect();
+                  router.replace('/');
+                }
+              )
+            }
+          />
+        </Section>
+      </Form>
+    </Host>
+  );
+}
+
+// --- Android -----------------------------------------------------------------
+
+function FallbackShowScreen() {
   const Mode = useMode();
   const AlertsEnabled = useAlertsEnabled();
   const { server, demo, stale } = useSession();
@@ -123,6 +290,9 @@ export default function ShowScreen() {
 }
 
 const Styles = StyleSheet.create({
+  Host: {
+    flex: 1,
+  },
   ServerName: {
     color: Colours.Text,
     fontSize: FontSize.Title,

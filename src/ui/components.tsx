@@ -35,6 +35,12 @@ export function ScrollScreen({ children }: { children: ReactNode }) {
       style={Styles.Screen}
       contentContainerStyle={Styles.ScrollContent}
       keyboardShouldPersistTaps="handled"
+      // The iOS header and tab bar are transparent over a system blur, so the
+      // scroll view has to inset itself past them. Without this the first row
+      // sits under the header and the last under the tab bar — the cost of
+      // getting the blur for free.
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustsScrollIndicatorInsets
     >
       {children}
     </ScrollView>

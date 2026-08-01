@@ -778,6 +778,28 @@ What stays native, because imitating it would be worse than matching it:
 - **Sheets and modals** — native presentation, not a CSS overlay.
 - **Feedback** — haptics and the system alert, as now.
 
+**Use the real components, not lookalikes.** `@expo/ui/swift-ui` exposes actual
+SwiftUI views — `Form`, `Section`, `Toggle`, `Picker`, `LabeledContent`,
+`ContextMenu`, `ContentUnavailableView` — and Expo's router exposes the system
+header and blur. Where a screen is settings-shaped, it should BE a SwiftUI form,
+not a stack of custom views styled to resemble one: hand-rolled furniture is
+where an app stops feeling like it belongs on the device, and it is also more
+code to maintain than the thing it imitates.
+
+The specific wins taken:
+
+| Surface | Native thing used |
+| --- | --- |
+| Headers | `headerLargeTitle` + `headerBlurEffect` — large titles that collapse on scroll, content sliding under frosted chrome |
+| Tab bar | Transparent over a `BlurView`, so the workspace scrolls under it |
+| Show screen | A real SwiftUI `Form` with `Section`, system `Toggle`, segmented `Picker`, and a `destructive`-role button |
+| Confirmations | The system alert, as before |
+
+Android keeps the shared components. Jetpack Compose equivalents exist in the
+same package, but they are a different API with different affordances, and one
+implementation pretending to cover both is how a screen ends up feeling wrong on
+both platforms.
+
 **A prerequisite this exposes.** The tile content above needs `IP`, `Vitals`
 (CPU/RAM), `LastSeen` and `DegradedWarnings`. The server already serialises all
 four onto the `/sdk` wire (`ToPublicClient`), but the SDK's `ClientView` is a
