@@ -6,13 +6,15 @@
 // that blanks itself mid-show is a phone they stop trusting.
 
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSession } from '../src/state/hooks';
-import { Colours } from '../src/ui/theme';
+import { Backdrop } from '../src/ui/backdrop';
+import { Colours, NavigationColours } from '../src/ui/theme';
 
 const KEEP_AWAKE_TAG = 'showtrak-session';
 
@@ -38,25 +40,41 @@ function KeepAwakeWhileConnected() {
   return null;
 }
 
+const Styles = StyleSheet.create({
+  Root: {
+    flex: 1,
+    backgroundColor: Colours.Background,
+  },
+});
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
       <KeepAwakeWhileConnected />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: Colours.Surface },
-          headerTintColor: Colours.Text,
-          headerTitleStyle: { fontWeight: '700' },
-          contentStyle: { backgroundColor: Colours.Background },
-          animation: 'slide_from_right',
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'ShowTrak Remote' }} />
-        <Stack.Screen name="manual" options={{ title: 'Enter Address' }} />
-        <Stack.Screen name="pair" options={{ title: 'Pair' }} />
-        <Stack.Screen name="(connected)" options={{ headerShown: false }} />
-      </Stack>
+      <View style={Styles.Root}>
+        <Backdrop />
+        <ThemeProvider
+          value={{ ...DarkTheme, colors: { ...DarkTheme.colors, ...NavigationColours } }}
+        >
+          <Stack
+            screenOptions={{
+              // Native header and transitions — the chrome is the platform's, the
+              // workspace inside it is ShowTrak's (PLAN.md §8.8).
+              headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
+              headerTintColor: Colours.Text,
+              headerTitleStyle: { fontWeight: '700' },
+              contentStyle: { backgroundColor: 'transparent' },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="index" options={{ title: 'ShowTrak Remote' }} />
+            <Stack.Screen name="manual" options={{ title: 'Enter Address' }} />
+            <Stack.Screen name="pair" options={{ title: 'Pair' }} />
+            <Stack.Screen name="(connected)" options={{ headerShown: false }} />
+          </Stack>
+        </ThemeProvider>
+      </View>
     </SafeAreaProvider>
   );
 }

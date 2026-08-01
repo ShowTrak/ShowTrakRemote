@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMode, useSession } from '../../src/state/hooks';
 import { Session } from '../../src/state/session';
 import { StaleBanner } from '../../src/ui/components';
+import { Backdrop } from '../../src/ui/backdrop';
 import { Colours, FontSize, Spacing } from '../../src/ui/theme';
 
 function ModeBanner({ demo }: { demo: boolean }) {
@@ -52,7 +53,12 @@ export default function ConnectedLayout() {
 
   return (
     <View style={Styles.Shell}>
-      <View style={{ height: Insets.top, backgroundColor: Colours.Surface }} />
+      {/* Painted once, behind everything. The Web UI's radial indigo is the
+          single most recognisable thing about a ShowTrak screen; every surface
+          above it is translucent so it shows through rather than being covered
+          by a stack of opaque cards. */}
+      <Backdrop />
+      <View style={{ height: Insets.top }} />
       <ModeBanner demo={demo} />
       {stale ? (
         <StaleBanner
@@ -65,16 +71,19 @@ export default function ConnectedLayout() {
       ) : null}
       <Tabs
         screenOptions={{
-          headerStyle: { backgroundColor: Colours.Surface },
+          headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
           headerTintColor: Colours.Text,
           headerTitleStyle: { fontWeight: '700' },
+          // The tab bar stays native: platform blur, platform metrics. A
+          // web-styled nav bar on a phone reads as a website in a wrapper.
           tabBarStyle: {
-            backgroundColor: Colours.Surface,
+            backgroundColor: 'rgba(12, 9, 28, 0.92)',
             borderTopColor: Colours.Border,
           },
           tabBarActiveTintColor: Colours.Accent,
           tabBarInactiveTintColor: Colours.TextMuted,
-          sceneStyle: { backgroundColor: Colours.Background },
+          // Transparent so the gradient below shows through every tab.
+          sceneStyle: { backgroundColor: 'transparent' },
         }}
       >
         <Tabs.Screen name="clients" options={{ title: 'Clients' }} />
@@ -93,6 +102,7 @@ const Styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colours.Background,
   },
+
   ModeBanner: {
     paddingVertical: Spacing.Tight + 2,
     alignItems: 'center',

@@ -78,23 +78,51 @@ export interface Controller {
 // entity kinds the server projects into the same list.
 function DemoClients(): ClientView[] {
   return [
-    Entity({ Slug: 'foh-playback', Nickname: 'FOH Playback', Hostname: 'FOH-PC-01', GroupID: 1 }),
-    Entity({ Slug: 'foh-backup', Nickname: 'FOH Backup', Hostname: 'FOH-PC-02', GroupID: 1 }),
+    Entity({
+      Slug: 'foh-playback',
+      Nickname: 'FOH Playback',
+      Hostname: 'FOH-PC-01',
+      GroupID: 1,
+      IP: '10.0.4.11',
+      Vitals: DemoVitals(37, 61.4),
+    }),
+    Entity({
+      Slug: 'foh-backup',
+      Nickname: 'FOH Backup',
+      Hostname: 'FOH-PC-02',
+      GroupID: 1,
+      IP: '10.0.4.12',
+      Vitals: DemoVitals(12, 44.8),
+    }),
     Entity({
       Slug: 'stage-left',
       Nickname: 'Stage Left Projector PC',
       Hostname: 'SL-PC-01',
       GroupID: 2,
+      IP: '10.0.4.21',
       Degraded: true,
+      DegradedWarnings: ['Critical USB device missing'],
+      Vitals: DemoVitals(88, 79.2),
     }),
     Entity({
       Slug: 'stage-right',
       Nickname: 'Stage Right Projector PC',
       Hostname: 'SR-PC-01',
       GroupID: 2,
+      IP: '10.0.4.22',
       Online: false,
+      // Roughly two hours ago, so the offline counter shows a realistic figure
+      // rather than starting from zero every time the demo is opened.
+      LastSeen: Date.now() - 7_412_000,
     }),
-    Entity({ Slug: 'lx-desk', Nickname: 'Lighting Desk', Hostname: 'LX-01', GroupID: 3 }),
+    Entity({
+      Slug: 'lx-desk',
+      Nickname: 'Lighting Desk',
+      Hostname: 'LX-01',
+      GroupID: 3,
+      IP: '10.0.4.31',
+      Vitals: DemoVitals(4, 22.6),
+    }),
     Entity({
       Slug: 'spare-slot',
       Nickname: 'Spare Slot',
@@ -136,10 +164,28 @@ function DemoClients(): ClientView[] {
   ];
 }
 
+// Plausible rather than round: 0%/50%/100% bars look like placeholders, and a
+// reviewer judging whether the app does anything reads that as unfinished.
+function DemoVitals(cpu: number, ram: number) {
+  return {
+    CPU: { UsagePercentage: cpu },
+    Ram: {
+      Total: 17_179_869_184,
+      Used: Math.round(17_179_869_184 * (ram / 100)),
+      UsagePercentage: ram.toFixed(2),
+    },
+    Uptime: { Formatted: '18:42:07' },
+  };
+}
+
 function Entity(overrides: Partial<ClientView> & { Slug: string }): ClientView {
   return {
     Type: 'client',
     UUID: `demo-${overrides.Slug}`,
+    IP: null,
+    LastSeen: null,
+    Vitals: null,
+    DegradedWarnings: [],
     Nickname: null,
     Hostname: null,
     OperatingSystem: 'Windows 11',

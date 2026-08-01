@@ -1,36 +1,77 @@
 // Visual language.
 //
-// Dark-first and high contrast, because this gets used backstage in the dark, at
-// speed, one-handed. Nothing here is a matter of taste that a light theme could
-// reasonably invert: a status colour that reads differently on the phone than on
-// the desk is a bug, not a preference.
+// The workspace view mirrors the ShowTrak Web UI; the chrome around it stays
+// native (see PLAN.md §8.8). An operator glancing between the desk and their
+// phone should not have to re-learn where anything is — so the values below are
+// taken from the Web UI's stylesheet rather than invented, and the ones that
+// came from there are marked with their source.
 //
 // The STATUS colours are NOT defined here. They come from the SDK, which mirrors
-// the exact values the ShowTrak desktop paints its tiles with — so a tile that
-// reads DEGRADED on the desk reads DEGRADED in your hand, with no second palette
-// to drift.
+// the exact rgba() values the desktop paints its tiles with. A second palette
+// here would drift the first time either side changed a shade.
+
+/**
+ * The background gradient — the Web UI's, verbatim.
+ *
+ * A deep indigo radial, and the single most recognisable thing about a ShowTrak
+ * screen. Drawn with React Native's `experimental_backgroundImage`, which takes
+ * CSS gradient syntax, rather than a gradient library: it means this is the
+ * SAME declaration the stylesheet carries instead of an approximation, and it
+ * needs no native module (one fewer thing to break a build, and one fewer
+ * rebuild when a dependency is added late).
+ *
+ * `experimental_` is React Native's marker, not a statement about stability
+ * here; if the prop is ever renamed, this one constant moves.
+ */
+export const BackgroundGradient = 'radial-gradient(circle at 50% 80%, #151232 0%, #0c091c 100%)';
 
 export const Colours = {
-  // Near-black rather than pure black: pure black hides the elevation between
-  // surfaces, and every screen here is a stack of cards.
-  Background: '#101014',
-  Surface: '#191920',
-  SurfaceRaised: '#22222c',
-  Border: '#2e2e3a',
+  // Fallback for anything drawn before the gradient mounts, and the base the
+  // gradient is layered over.
+  Background: '#0c091c',
 
-  Text: '#f2f2f5',
-  TextMuted: '#9a9aab',
-  TextFaint: '#6a6a7a',
+  // Web UI tiles and panels sit on translucent white over the gradient rather
+  // than on opaque greys, which is what stops the page looking like a stack of
+  // separate boxes. Reproduced with rgba rather than flattened hex so the
+  // gradient still shows through.
+  Surface: 'rgba(255, 255, 255, 0.06)',
+  SurfaceRaised: 'rgba(255, 255, 255, 0.1)',
+  SurfacePressed: 'rgba(255, 255, 255, 0.16)',
+  Border: 'rgba(255, 255, 255, 0.12)',
+
+  Text: '#ffffff',
+  TextMuted: 'rgba(255, 255, 255, 0.66)',
+  TextFaint: 'rgba(255, 255, 255, 0.38)',
 
   Accent: '#3498db',
   AccentText: '#ffffff',
 
-  // Reserved for the two states that must never be mistaken for each other at a
-  // glance: SHOW mode (live, don't touch) and a destructive action.
+  // The two states that must never be mistaken for each other at a glance:
+  // SHOW mode (live, hands off) and a destructive action.
   Show: '#2ecc71',
   Edit: '#e67e22',
   Danger: '#e74c3c',
+  Warning: '#ffc107',
 } as const;
+
+/**
+ * Client tile geometry, from the Web UI's `--tile-*` custom properties.
+ *
+ * Fixed rather than stretchy on purpose: uniform tiles are scannable in a way
+ * that ragged ones are not, and the desktop's tile is a known size the operator
+ * has already learned. The phone widths are the desktop's, floored so two still
+ * fit side by side on a narrow handset.
+ */
+export const Tile = {
+  Width: 220, // --tile-expanded-width
+  Height: 100, // --tile-expanded-height
+  StatusHeight: 20, // --tile-status-height
+  NameFontSize: 16, // --tile-name-font-size: 1rem
+  HostnameFontSize: 11.5, // --tile-hostname-font-size: 0.72rem
+} as const;
+
+/** Width of the vertical group label bar. Web UI: `.GROUP_TITLE_CLICKABLE`. */
+export const GroupLabelWidth = 30;
 
 export const Spacing = {
   Tight: 4,
@@ -41,14 +82,15 @@ export const Spacing = {
 } as const;
 
 export const Radius = {
-  Small: 8,
-  Medium: 12,
+  Small: 6,
+  Medium: 10,
   Large: 18,
 } as const;
 
 // 44pt is Apple's minimum touch target and Android's is 48dp. Show work is done
-// while moving, in the dark, so the floor here is the larger of the two rather
-// than the smaller.
+// while moving, in the dark, so the floor is the larger of the two. This is one
+// of the places the phone deliberately overrides the desktop: a 220pt tile
+// designed for a mouse is not the same object as one designed for a thumb.
 export const MinTouchTarget = 48;
 
 export const FontSize = {
@@ -57,4 +99,28 @@ export const FontSize = {
   Title: 18,
   Heading: 22,
   Display: 30,
+} as const;
+
+/**
+ * Overrides layered onto expo-router's DarkTheme.
+ *
+ * Supplying a theme is not optional dressing. The navigator paints its own card
+ * background behind every screen, defaulting to a LIGHT grey — so making screen
+ * content transparent to reveal the gradient just reveals that instead, giving
+ * white text on near-white. The navigator has to be told the surface is dark and
+ * see-through before anything below it is visible at all.
+ *
+ * Built by spreading expo-router's own DarkTheme rather than hand-writing the
+ * whole object: as of SDK 56 expo-router no longer accepts a react-navigation
+ * theme (it throws at bundle time), and its Theme shape carries font entries
+ * that are tedious to restate and easy to get wrong.
+ */
+export const NavigationColours = {
+  // Transparent so the gradient painted behind the navigator shows through.
+  background: 'transparent',
+  card: 'rgba(12, 9, 28, 0.92)',
+  text: Colours.Text,
+  border: Colours.Border,
+  primary: Colours.Accent,
+  notification: Colours.Danger,
 } as const;

@@ -226,8 +226,8 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
 
 const Styles = StyleSheet.create({
   Screen: {
+    // Transparent: the shell paints the gradient once, behind everything.
     flex: 1,
-    backgroundColor: Colours.Background,
   },
   ScrollContent: {
     padding: Spacing.Large,

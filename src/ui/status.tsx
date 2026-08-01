@@ -1,18 +1,24 @@
-// Status tiles.
+// The client tile.
 //
-// The colours come from the SDK, which mirrors the exact values the ShowTrak
-// desktop paints its tiles with. That is the whole point: an operator glancing
-// between the desk and their phone must not have to translate. A second palette
-// defined here would drift the first time either side changed a shade.
+// A deliberate reproduction of the ShowTrak Web UI's tile (see PLAN.md §8.8),
+// because the operator has already learned where everything on it lives. Same
+// content in the same order — hostname + version, nickname, status, IP — and the
+// same three live states in the bottom strip:
 //
-// STATUS_COLOURS are rgba() strings that assume a dark surface behind them —
-// they are alpha-blended over the desktop's near-black tile, which is why the
-// tile below sits on Colours.Surface rather than on the screen background.
+//   ONLINE   two bars, CPU over RAM
+//   DEGRADED the reason, not just the word
+//   OFFLINE  how long it has been down, counting
+//
+// The fill colours come from the SDK, which mirrors the exact rgba() values the
+// desktop paints. They assume a dark surface behind them — they are alpha
+// blended over the desktop's near-black — which is why the tile sits on the
+// indigo gradient rather than on white.
 
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { STATUS_COLOURS, type ClientStatus, type ClientView } from '@showtrak/server-sdk';
 
-import { Colours, FontSize, Radius, Spacing } from './theme';
+import { Colours, FontSize, Radius, Spacing, Tile } from './theme';
 
 /** Human wording for a status. Short enough to read at a glance, in the dark. */
 export const StatusLabel: Record<ClientStatus, string> = {
@@ -30,12 +36,8 @@ export const TypeLabel: Record<string, string> = {
   freekiosk: 'Kiosk',
 };
 
-export function StatusDot({ status }: { status: ClientStatus }) {
-  return <View style={[Styles.Dot, { backgroundColor: SolidFor(status) }]} />;
-}
-
 // The rgba() tile fills are too transparent to read as a small dot, so the dot
-// uses a solid equivalent. Same hue, no second source of truth for WHICH hue.
+// uses a solid equivalent. Same hue; no second source of truth for WHICH hue.
 function SolidFor(status: ClientStatus): string {
   switch (status) {
     case 'ONLINE':
@@ -45,26 +47,90 @@ function SolidFor(status: ClientStatus): string {
     case 'OFFLINE':
       return '#e74c3c';
     default:
-      return '#6a6a7a';
+      return '#7f8c8d';
   }
+}
+
+export function StatusDot({ status }: { status: ClientStatus }) {
+  return <View style={[Styles.Dot, { backgroundColor: SolidFor(status) }]} />;
+}
+
+/** `HH:MM:SS` since a timestamp, as the Web UI's offline counter renders it. */
+function ElapsedSince(at: number, now: number): string {
+  const Seconds = Math.max(0, Math.floor((now - at) / 1000));
+  const Pad = (Value: number) => String(Value).padStart(2, '0');
+  return `${Pad(Math.floor(Seconds / 3600))}:${Pad(Math.floor((Seconds % 3600) / 60))}:${Pad(
+    Seconds % 60
+  )}`;
+}
+
+/**
+ * The offline counter, ticking once a second.
+ *
+ * It ticks because the question the operator is asking is "has this only just
+ * dropped, or has it been down since before I got here" — and a frozen number
+ * cannot answer that. Only mounted for offline tiles, so a healthy workspace
+ * runs no timers at all.
+ */
+function OfflineCounter({ since }: { since: number }) {
+  const [Now, SetNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const Timer = setInterval(() => SetNow(Date.now()), 1000);
+    return () => clearInterval(Timer);
+  }, []);
+
+  return (
+    <View style={Styles.OfflineRow}>
+      <Text style={Styles.StatusStripText}>Offline</Text>
+      <Text style={Styles.OfflineBadge}>{ElapsedSince(since, Now)}</Text>
+    </View>
+  );
+}
+
+/** A CPU or RAM bar. White on translucent, exactly as the Web UI draws them. */
+function VitalBar({ label, percent }: { label: string; percent: number }) {
+  const Clamped = Math.max(0, Math.min(100, percent));
+  return (
+    <View style={Styles.BarRow}>
+      <Text style={Styles.BarLabel}>{label}</Text>
+      <View style={Styles.BarTrack}>
+        <View style={[Styles.BarFill, { width: `${Clamped}%` }]} />
+      </View>
+    </View>
+  );
 }
 
 export function StatusTile({
   client,
   status,
-  label,
   onPress,
 }: {
   client: ClientView;
   status: ClientStatus;
-  label: string;
   onPress?: () => void;
 }) {
-  const Kind = TypeLabel[String(client.Type)] || String(client.Type);
+  const Label =
+    (client.Nickname || '').trim() || (client.Hostname || '').trim() || client.Slug || '';
+  // The Web UI's top line: hostname and agent version, or the entity kind for
+  // the projected types that have neither.
+  const TopLine =
+    String(client.Type) === 'client'
+      ? [client.Hostname, client.VersionLabel].filter(Boolean).join(' · ') ||
+        TypeLabel[String(client.Type)]
+      : TypeLabel[String(client.Type)] || String(client.Type);
+
+  // RAM arrives as a STRING (the client sends it through toFixed(2)). Reading it
+  // as a number without coercing renders an empty bar rather than throwing,
+  // which is the kind of failure that ships unnoticed.
+  const Cpu = client.Vitals?.CPU?.UsagePercentage;
+  const Ram = Number(client.Vitals?.Ram?.UsagePercentage);
+  const Warning = (client.DegradedWarnings || [])[0];
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${StatusLabel[status]}`}
+      accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
       onPress={onPress}
       style={({ pressed }) => [
         Styles.Tile,
@@ -73,16 +139,40 @@ export function StatusTile({
         pressed && Styles.TilePressed,
       ]}
     >
-      <View style={Styles.TileHeader}>
-        <StatusDot status={status} />
-        <Text style={Styles.TileKind}>{Kind}</Text>
+      <Text style={Styles.TopLine} numberOfLines={1}>
+        {TopLine}
+      </Text>
+
+      <Text style={Styles.Name} numberOfLines={1}>
+        {Label}
+      </Text>
+
+      <Text style={Styles.Address} numberOfLines={1}>
+        {client.IP || (String(client.Type) === 'client' ? 'Unknown IP' : (client.Slug ?? ''))}
+      </Text>
+
+      <View style={Styles.StatusStrip}>
+        {client.Identifying ? (
+          <Text style={[Styles.StatusStripText, Styles.Identifying]}>Identifying…</Text>
+        ) : status === 'ONLINE' && (Cpu !== undefined || Number.isFinite(Ram)) ? (
+          <View style={Styles.Bars}>
+            <VitalBar label="CPU" percent={Cpu ?? 0} />
+            <VitalBar label="RAM" percent={Number.isFinite(Ram) ? Ram : 0} />
+          </View>
+        ) : status === 'DEGRADED' ? (
+          // The reason, not the word. "Degraded" alone sends the operator to the
+          // desk to find out what is actually wrong.
+          <Text style={[Styles.StatusStripText, Styles.WarningText]} numberOfLines={1}>
+            {Warning || 'Degraded'}
+          </Text>
+        ) : status === 'IDLE' ? (
+          <Text style={Styles.StatusStripText}>Unassigned</Text>
+        ) : client.LastSeen ? (
+          <OfflineCounter since={client.LastSeen} />
+        ) : (
+          <Text style={Styles.StatusStripText}>{StatusLabel[status]}</Text>
+        )}
       </View>
-      <Text style={Styles.TileLabel} numberOfLines={2}>
-        {label}
-      </Text>
-      <Text style={Styles.TileStatus}>
-        {client.Identifying ? 'Identifying…' : StatusLabel[status]}
-      </Text>
     </Pressable>
   );
 }
@@ -94,17 +184,16 @@ const Styles = StyleSheet.create({
     borderRadius: 5,
   },
   Tile: {
-    flex: 1,
-    minWidth: 150,
-    // Caps how wide a tile grows on a tablet, where a row would otherwise give
-    // each one several hundred points for two short lines of text.
-    maxWidth: 260,
-    minHeight: 104,
+    // Fixed, from the Web UI's --tile-expanded-*. Uniform tiles are scannable;
+    // stretchy ones are not, and this is the size the operator already knows.
+    width: Tile.Width,
+    height: Tile.Height,
     borderRadius: Radius.Medium,
     borderWidth: 1,
     borderColor: Colours.Border,
-    padding: Spacing.Medium,
-    gap: Spacing.Tight,
+    paddingHorizontal: Spacing.Small,
+    paddingTop: Spacing.Tight + 2,
+    paddingBottom: Spacing.Tight,
     justifyContent: 'space-between',
   },
   // A client being identified is flashing an overlay on its own screen right
@@ -115,28 +204,74 @@ const Styles = StyleSheet.create({
     borderWidth: 2,
   },
   TilePressed: {
-    opacity: 0.7,
+    opacity: 0.72,
   },
-  TileHeader: {
+  TopLine: {
+    color: Colours.TextMuted,
+    fontSize: Tile.HostnameFontSize,
+  },
+  Name: {
+    color: Colours.Text,
+    fontSize: Tile.NameFontSize,
+    fontWeight: '700',
+  },
+  Address: {
+    color: Colours.TextMuted,
+    fontSize: Tile.HostnameFontSize,
+  },
+  StatusStrip: {
+    height: Tile.StatusHeight,
+    justifyContent: 'center',
+  },
+  StatusStripText: {
+    color: Colours.Text,
+    fontSize: FontSize.Caption,
+  },
+  Identifying: {
+    color: Colours.Accent,
+    fontWeight: '700',
+  },
+  WarningText: {
+    color: Colours.Warning,
+    fontWeight: '600',
+  },
+  OfflineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.Small,
   },
-  TileKind: {
+  OfflineBadge: {
+    color: Colours.Text,
+    fontSize: FontSize.Caption,
+    fontVariant: ['tabular-nums'],
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    borderRadius: Radius.Small,
+    paddingHorizontal: Spacing.Tight + 2,
+    overflow: 'hidden',
+  },
+  Bars: {
+    gap: 3,
+  },
+  BarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Small,
+  },
+  BarLabel: {
     color: Colours.TextMuted,
-    fontSize: FontSize.Caption,
+    fontSize: 9,
     fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    width: 24,
   },
-  TileLabel: {
-    color: Colours.Text,
-    fontSize: FontSize.Body,
-    fontWeight: '700',
+  BarTrack: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    overflow: 'hidden',
   },
-  TileStatus: {
-    color: Colours.Text,
-    fontSize: FontSize.Caption,
-    opacity: 0.9,
+  BarFill: {
+    height: '100%',
+    backgroundColor: Colours.Text,
   },
 });
