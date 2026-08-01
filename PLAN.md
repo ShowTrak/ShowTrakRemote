@@ -744,6 +744,55 @@ ships a manual path, and this one will be used more often than you would expect.
 
 ---
 
+### 8.8 Visual language: mirror the Web UI, with native chrome
+
+**Decided 2026-08-01, after seeing the first build.** The initial pass invented
+its own look — flat near-black, generic cards, a summary strip. It is legible,
+but it is a *different product* to the one on the desk, and that is the wrong
+trade for this app. An operator glancing between the ShowTrak desktop and their
+phone should not have to re-learn where anything is.
+
+**The target: the workspace view reads as ShowTrak. The chrome reads as the
+platform.**
+
+What must come across from the Web UI, because these are what make it
+recognisable at a glance:
+
+| Element | Web UI does | Remote must |
+| --- | --- | --- |
+| Background | `radial-gradient(circle at 50% 80%, #151232, #0c091c)` — a deep indigo, not black | Match it. It is the single strongest visual signature and the current flat `#101014` throws it away |
+| Layout | Clients grouped **under their group**, groups flowing across a column grid | Group the grid. A flat list of every entity loses the structure the operator built the workspace around |
+| Group label | Vertical bar down the left of each group (`writing-mode: vertical-rl`) | Keep the vertical label bar — it is unmistakably ShowTrak, and it costs almost no width |
+| Tile size | Fixed `220×100` (`244` compact) | Fixed, not stretchy. Uniform tiles are scannable; ragged ones are not |
+| Tile content | hostname + version (small) → nickname (bold) → status → IP → live area | Same order. Muscle memory is the whole point |
+| Live area | CPU and RAM progress bars when online; degraded warning text when degraded; offline-since counter when offline | Same three states. The offline counter especially — "how long has it been down" is the question being asked |
+| Tags | Tag badges replace the hostname line when a client carries any | Same substitution, same fixed tile height either way |
+
+What stays native, because imitating it would be worse than matching it:
+
+- **Navigation** — the tab bar, headers, back gestures and screen transitions
+  stay platform-standard. A web-styled nav bar on a phone reads as a website in
+  a wrapper, which is exactly the impression to avoid.
+- **Controls** — buttons, switches, text fields, alerts, pickers, the pull-to-
+  refresh. These should feel like the OS.
+- **Sheets and modals** — native presentation, not a CSS overlay.
+- **Feedback** — haptics and the system alert, as now.
+
+**A prerequisite this exposes.** The tile content above needs `IP`, `Vitals`
+(CPU/RAM), `LastSeen` and `DegradedWarnings`. The server already serialises all
+four onto the `/sdk` wire (`ToPublicClient`), but the SDK's `ClientView` is a
+deliberately narrow mirror and does not declare them. Widening it is additive and
+carries no server change — but it is SDK work, so it lands as a 1.3.0 release
+before the UI can use it.
+
+**Not a licence to reimplement Bootstrap.** The goal is that the workspace view
+is recognisable, not that the app is a pixel copy. Where the two conflict —
+touch targets, safe areas, one-handed reach, the stale banner — the phone wins,
+because a 220pt tile designed for a mouse is not the same object as one designed
+for a thumb in the dark.
+
+---
+
 ## 9. Security model
 
 State it plainly so the trade-offs are deliberate:
