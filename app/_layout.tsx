@@ -1,0 +1,62 @@
+// Root layout.
+//
+// Owns two things no individual screen can: the global dark theme, and the
+// keep-awake that stops the phone sleeping while a session is live. An operator
+// watching a status grid through a cue is not touching the screen, and a phone
+// that blanks itself mid-show is a phone they stop trusting.
+
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { useSession } from '../src/state/hooks';
+import { Colours } from '../src/ui/theme';
+
+const KEEP_AWAKE_TAG = 'showtrak-session';
+
+function KeepAwakeWhileConnected() {
+  const { status } = useSession();
+  const Live = status === 'connected' || status === 'reconnecting';
+
+  useEffect(() => {
+    if (!Live) return;
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    // Released when the session ends rather than left on: holding the screen
+    // awake after the operator has walked away is a flat battery before the
+    // next show.
+    return () => {
+      try {
+        deactivateKeepAwake(KEEP_AWAKE_TAG);
+      } catch {
+        /* intentional: releasing a tag that already lapsed is not an error */
+      }
+    };
+  }, [Live]);
+
+  return null;
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      <KeepAwakeWhileConnected />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: Colours.Surface },
+          headerTintColor: Colours.Text,
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: Colours.Background },
+          animation: 'slide_from_right',
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'ShowTrak Remote' }} />
+        <Stack.Screen name="manual" options={{ title: 'Enter Address' }} />
+        <Stack.Screen name="pair" options={{ title: 'Pair' }} />
+        <Stack.Screen name="(connected)" options={{ headerShown: false }} />
+      </Stack>
+    </SafeAreaProvider>
+  );
+}

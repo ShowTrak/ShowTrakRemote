@@ -1,0 +1,89 @@
+// React's window onto the session.
+//
+// useSyncExternalStore rather than a context full of copied state: the SDK's
+// caches are already the source of truth and its reads are synchronous, so the
+// only thing React needs is a signal that something changed and a way to read
+// the current value. Copying entities into component state would create a second
+// version of the truth that can lag the first — on a screen whose whole job is
+// to say whether a machine is alive.
+//
+// The snapshot functions below all memoise on a REVISION counter rather than on
+// value equality. useSyncExternalStore requires a referentially stable snapshot
+// between changes; the SDK rebuilds `getAllClients()` on every call, so returning
+// it raw would hand React a new array every render and loop forever.
+
+import { useCallback, useSyncExternalStore } from 'react';
+import type {
+  Capabilities,
+  ClientView,
+  GroupView,
+  ScriptView,
+  TagView,
+} from '@showtrak/server-sdk';
+
+import { Read, Session, type SessionSnapshot } from './session';
+
+/** Cache one derived value per revision, so repeat reads are reference-stable. */
+function CreateRevisionCache<T>(compute: () => T) {
+  let CachedRevision = -1;
+  let Cached: T;
+  return (): T => {
+    const Current = Session.getRevision();
+    if (Current !== CachedRevision) {
+      CachedRevision = Current;
+      Cached = compute();
+    }
+    return Cached;
+  };
+}
+
+const ReadClients = CreateRevisionCache<ClientView[]>(() => Read.clients());
+const ReadGroups = CreateRevisionCache<GroupView[]>(() => Read.groups());
+const ReadTags = CreateRevisionCache<TagView[]>(() => Read.tags());
+const ReadScripts = CreateRevisionCache<ScriptView[]>(() => Read.scripts());
+const ReadCapabilities = CreateRevisionCache<Capabilities>(() => Read.capabilities());
+
+export function useSession(): SessionSnapshot {
+  return useSyncExternalStore(Session.subscribe, Session.getSnapshot, Session.getSnapshot);
+}
+
+export function useClients(): ClientView[] {
+  return useSyncExternalStore(Session.subscribe, ReadClients, ReadClients);
+}
+
+export function useClient(slug: string): ClientView | undefined {
+  const Get = useCallback(() => Read.client(slug), [slug]);
+  return useSyncExternalStore(Session.subscribe, Get, Get);
+}
+
+export function useGroups(): GroupView[] {
+  return useSyncExternalStore(Session.subscribe, ReadGroups, ReadGroups);
+}
+
+export function useTags(): TagView[] {
+  return useSyncExternalStore(Session.subscribe, ReadTags, ReadTags);
+}
+
+export function useScripts(): ScriptView[] {
+  return useSyncExternalStore(Session.subscribe, ReadScripts, ReadScripts);
+}
+
+export function useMode(): 'SHOW' | 'EDIT' {
+  return useSyncExternalStore(Session.subscribe, Read.mode, Read.mode);
+}
+
+export function useAlertsEnabled(): boolean {
+  return useSyncExternalStore(Session.subscribe, Read.alertsEnabled, Read.alertsEnabled);
+}
+
+/**
+ * What this session may do right now.
+ *
+ * A UI affordance only — the server re-authorises every call. Its job is to let
+ * a screen hide a control it cannot use rather than offer it and fail, which
+ * during a show is the difference between a considered interface and one that
+ * punishes you for trying.
+ */
+export function useCapabilities(): Capabilities {
+  return useSyncExternalStore(Session.subscribe, ReadCapabilities, ReadCapabilities);
+}

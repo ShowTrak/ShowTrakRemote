@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck & test
+    runs-on: ubuntu-latest
+    # The job normally finishes in a couple of minutes. Capped well below
+    # GitHub's 6-hour default so a hung install is a red X in minutes, not
+    # tomorrow — same reasoning as the ShowTrakServer workflow.
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # --legacy-peer-deps because the Expo 57 tree carries a react-dom peer
+      # conflict of its own (react 19.2.3 vs a transitive react-dom wanting
+      # 19.2.8). It predates this app and blocks every install without it.
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # pretest compiles the renderer-free modules, so this covers that build too.
+      - name: Test
+        run: npm test

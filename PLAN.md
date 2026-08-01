@@ -22,32 +22,32 @@ properly from a phone.
 **Show-time — live state and actions.** Already covered by `ControlService` on the
 `/sdk` namespace, so no new server command surface is needed:
 
-| Area | Capability |
-| --- | --- |
-| Discovery | mDNS browse for ShowTrak servers on the LAN, plus manual `host:port` entry |
-| Pairing | Workspace PIN, no PIN when protection is off, or QR shortcut |
-| History | Remember paired servers and reconnect in one tap |
-| Status | Live client / monitor / dummy / FreeKiosk grid, group and tag roll-ups |
-| Scripts | Run a script on a client, group, tag, or everything |
-| Events | Trigger integrated events on client / group / tag / all |
-| Wake-on-LAN | Wake a client, group, tag, or everything |
-| Mode | Enter show mode, enter edit mode, toggle |
-| Alerts | Alerts on / off / toggle |
-| Show | Save show |
-| Identify | Flash the identify overlay on a client *(small server addition — §5.5)* |
+| Area        | Capability                                                                 |
+| ----------- | -------------------------------------------------------------------------- |
+| Discovery   | mDNS browse for ShowTrak servers on the LAN, plus manual `host:port` entry |
+| Pairing     | Workspace PIN, no PIN when protection is off, or QR shortcut               |
+| History     | Remember paired servers and reconnect in one tap                           |
+| Status      | Live client / monitor / dummy / FreeKiosk grid, group and tag roll-ups     |
+| Scripts     | Run a script on a client, group, tag, or everything                        |
+| Events      | Trigger integrated events on client / group / tag / all                    |
+| Wake-on-LAN | Wake a client, group, tag, or everything                                   |
+| Mode        | Enter show mode, enter edit mode, toggle                                   |
+| Alerts      | Alerts on / off / toggle                                                   |
+| Show        | Save show                                                                  |
+| Identify    | Flash the identify overlay on a client _(small server addition — §5.5)_    |
 
 **Management — mutations.** These live behind the `/ui` IPC bridge today and are
 not reachable from `/sdk` at all. Phase 0b builds that bridge (§6):
 
-| Area | Capability |
-| --- | --- |
-| Client detail | Telemetry, USB / application / display history, critical-entity marking |
-| Clients | Rename, regroup, adopt, unadopt, replace, MAC address management |
-| Groups | Create, rename, delete, reorder, full-width, keybind, slug |
-| Monitoring | Create / edit / delete monitoring targets, dummy clients, FreeKiosk terminals; run checks now |
-| FreeKiosk | Send commands, capture screenshot / camera |
-| Alerts | Create / edit / delete / enable alert rules |
-| Unassigned | Create unassigned client slots |
+| Area          | Capability                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| Client detail | Telemetry, USB / application / display history, critical-entity marking                       |
+| Clients       | Rename, regroup, adopt, unadopt, replace, MAC address management                              |
+| Groups        | Create, rename, delete, reorder, full-width, keybind, slug                                    |
+| Monitoring    | Create / edit / delete monitoring targets, dummy clients, FreeKiosk terminals; run checks now |
+| FreeKiosk     | Send commands, capture screenshot / camera                                                    |
+| Alerts        | Create / edit / delete / enable alert rules                                                   |
+| Unassigned    | Create unassigned client slots                                                                |
 
 Every management action is gated exactly as the Web UI gates it: **EDIT mode is
 the master switch**, then a per-category permission (§6.3).
@@ -71,30 +71,30 @@ the master switch**, then a per-category permission (§6.3).
 The server exposes two remote surfaces, and **they do not share authentication or
 capability**:
 
-| | `/sdk` ([sdk-namespace.ts]) | `/ui` ([webui-namespace.ts]) |
-| --- | --- | --- |
-| Auth | API key — 24 random bytes, auto-generated, 48 hex chars | 4-digit PIN, optional via `WEBUI_PASSWORD_PROTECTION_ENABLED` |
-| Session model | none; key presented on every handshake | in-memory token, **lost on server restart** |
-| Surface | `ControlService` — WOL, scripts, events, alerts, mode, save show | the full renderer IPC bridge, deny-by-default allowlisted |
-| Covered by `@showtrak/server-sdk` | yes | no |
+|                                   | `/sdk` ([sdk-namespace.ts])                                      | `/ui` ([webui-namespace.ts])                                  |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| Auth                              | API key — 24 random bytes, auto-generated, 48 hex chars          | 4-digit PIN, optional via `WEBUI_PASSWORD_PROTECTION_ENABLED` |
+| Session model                     | none; key presented on every handshake                           | in-memory token, **lost on server restart**                   |
+| Surface                           | `ControlService` — WOL, scripts, events, alerts, mode, save show | the full renderer IPC bridge, deny-by-default allowlisted     |
+| Covered by `@showtrak/server-sdk` | yes                                                              | no                                                            |
 
 The requirement is "connect with the workspace PIN, or no PIN if it isn't set
-up", and the app needs the *management* surface that only `/ui` has. Two bad
+up", and the app needs the _management_ surface that only `/ui` has. Two bad
 options present themselves, and the plan takes neither:
 
 - **Build the app against `/ui`.** It has the PIN and the management channels —
-  but it is a generic string-keyed transport designed to carry the *existing
-  renderer*. A native app would hand-reimplement every channel with no help from
+  but it is a generic string-keyed transport designed to carry the _existing
+  renderer_. A native app would hand-reimplement every channel with no help from
   the SDK, and every future integration would repeat that work.
 - **Reimplement management inside `ControlService`.** Typed and clean, but it
-  creates a *second* code path to the same database writes, parallel to the
+  creates a _second_ code path to the same database writes, parallel to the
   desktop IPC handlers that are currently the single authority. That is a drift
   and correctness risk, not just extra work.
 
 **Resolution: bring both the PIN and the management bridge to `/sdk`, reusing the
 server's existing machinery rather than duplicating it.** Phase 0a adds PIN
-pairing; Phase 0b gives `/sdk` an RPC channel that dispatches through the *same*
-`HandlerRegistry` the desktop and Web UI already use, behind the *same*
+pairing; Phase 0b gives `/sdk` an RPC channel that dispatches through the _same_
+`HandlerRegistry` the desktop and Web UI already use, behind the _same_
 deny-by-default capability engine — extracted into one shared module so the two
 surfaces cannot drift apart. The SDK then wraps every allowed channel in a typed
 method, so no consumer ever touches a magic string.
@@ -115,13 +115,13 @@ One protocol. One authority for mutations. One capability engine.
 The single hard requirement — reuse `@showtrak/server-sdk` — eliminates most of
 the field before performance or ergonomics are even considered.
 
-| Option | Verdict | Reasoning |
-| --- | --- | --- |
-| **React Native + Expo** | **Chosen** | Only stack that runs the existing TS SDK *unchanged* while giving first-class native modules for the two things this app cannot exist without: mDNS and Keychain/Keystore. Mature tooling (EAS Build, EAS Update, Expo Router). |
-| Capacitor + Ionic | Runner-up | TS reuse is perfect and it could reuse the existing Web UI CSS almost literally. Rejected because it is a WebView (gesture/scroll feel matters for a show-critical remote), and the mDNS plugin ecosystem is markedly thinner than RN's. Reconsider only if "wrap the existing Web UI" becomes the actual goal. |
-| Flutter | Rejected | Technically excellent, but Dart. The SDK, protocol types, constants and status-colour helpers would all need a hand-maintained second implementation, forever. That recurring cost is the single largest line item in the project and it is avoidable. |
-| .NET MAUI / Kotlin Multiplatform | Rejected | Same language problem, weaker ecosystem for this app shape. |
-| Two native apps | Rejected | Fails the one-codebase requirement outright. |
+| Option                           | Verdict    | Reasoning                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **React Native + Expo**          | **Chosen** | Only stack that runs the existing TS SDK _unchanged_ while giving first-class native modules for the two things this app cannot exist without: mDNS and Keychain/Keystore. Mature tooling (EAS Build, EAS Update, Expo Router).                                                                                 |
+| Capacitor + Ionic                | Runner-up  | TS reuse is perfect and it could reuse the existing Web UI CSS almost literally. Rejected because it is a WebView (gesture/scroll feel matters for a show-critical remote), and the mDNS plugin ecosystem is markedly thinner than RN's. Reconsider only if "wrap the existing Web UI" becomes the actual goal. |
+| Flutter                          | Rejected   | Technically excellent, but Dart. The SDK, protocol types, constants and status-colour helpers would all need a hand-maintained second implementation, forever. That recurring cost is the single largest line item in the project and it is avoidable.                                                          |
+| .NET MAUI / Kotlin Multiplatform | Rejected   | Same language problem, weaker ecosystem for this app shape.                                                                                                                                                                                                                                                     |
+| Two native apps                  | Rejected   | Fails the one-codebase requirement outright.                                                                                                                                                                                                                                                                    |
 
 ### SDK portability — verified
 
@@ -147,17 +147,17 @@ not plan any workflow, demo, or onboarding step around Expo Go.
 
 ### Libraries
 
-| Concern | Choice | Note |
-| --- | --- | --- |
-| Navigation | `expo-router` | File-based, typed routes |
-| Discovery | `react-native-zeroconf` | Wraps `NSNetServiceBrowser` (iOS) and `NsdManager`/jmDNS (Android) |
-| Secret storage | `expo-secure-store` | Keychain / Android Keystore — device tokens only |
-| Non-secret storage | `react-native-mmkv` | Connection history, preferences |
-| Screen wake | `expo-keep-awake` | On while connected during a show |
-| Haptics | `expo-haptics` | Confirmation feedback backstage |
-| QR scan | `expo-camera` | Pairing shortcut (§5.4) |
-| Forms | `react-hook-form` + `zod` | Management screens are form-heavy; validate client-side against the same shapes the server enforces |
-| Transport | `@showtrak/server-sdk` | From npm; never vendored or forked |
+| Concern            | Choice                    | Note                                                                                                |
+| ------------------ | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| Navigation         | `expo-router`             | File-based, typed routes                                                                            |
+| Discovery          | `react-native-zeroconf`   | Wraps `NSNetServiceBrowser` (iOS) and `NsdManager`/jmDNS (Android)                                  |
+| Secret storage     | `expo-secure-store`       | Keychain / Android Keystore — device tokens only                                                    |
+| Non-secret storage | `react-native-mmkv`       | Connection history, preferences                                                                     |
+| Screen wake        | `expo-keep-awake`         | On while connected during a show                                                                    |
+| Haptics            | `expo-haptics`            | Confirmation feedback backstage                                                                     |
+| QR scan            | `expo-camera`             | Pairing shortcut (§5.4)                                                                             |
+| Forms              | `react-hook-form` + `zod` | Management screens are form-heavy; validate client-side against the same shapes the server enforces |
+| Transport          | `@showtrak/server-sdk`    | From npm; never vendored or forked                                                                  |
 
 Pin the Expo SDK version in `package.json` and record it here once chosen; Expo
 minor upgrades occasionally move native config plugin APIs.
@@ -171,7 +171,7 @@ placeholder screens, dead UI, boilerplate that does nothing. Beyond review, this
 is show-critical software that an operator will trust in a live room. Both point
 the same way, and the standard is the one already set by the server and SDK repos.
 
-**Comments explain *why*, never *what*.** The server codebase is the reference:
+**Comments explain _why_, never _what_.** The server codebase is the reference:
 
 > ```ts
 > // The API key is a 192-bit random secret (24 random bytes), so this is NOT a
@@ -309,7 +309,7 @@ token by the same path as a PIN.
 
 PIN entry stays the primary, always-available route. QR exists because typing an
 address and a PIN on a phone in a dark wing is slow and error-prone, and because a
-short-lived one-time code is a *stronger* secret than a 4-digit PIN — it removes
+short-lived one-time code is a _stronger_ secret than a 4-digit PIN — it removes
 the brute-force surface entirely for anyone who can see the screen.
 
 Build it in Phase 0a rather than retrofitting: the code-exchange path is cheaper
@@ -319,7 +319,7 @@ to design alongside the token mint than to graft on afterwards.
 
 `IdentifyClient` / `StopIdentifyingClient` currently exist only on the `/ui`
 channel allowlist. "Flash the screen on the machine I am standing next to" is
-*the* phone-in-hand use case, so add `Identify(slug)` / `StopIdentify(slug)` to
+_the_ phone-in-hand use case, so add `Identify(slug)` / `StopIdentify(slug)` to
 `ControlService` and wire `identify.client` / `identify.stop` into the `/sdk`
 `DispatchCommand` switch.
 
@@ -331,12 +331,12 @@ channel allowlist. "Flash the screen on the machine I am standing next to" is
 
 Add to the TXT payload:
 
-| Key | Value | Why |
-| --- | --- | --- |
-| `name` | friendly workspace / host name | So the list shows something better than a parsed service name |
-| `pinRequired` | `'1'` / `'0'` | The list can say "PIN required" *before* the user taps |
-| `sdkEnabled` | `'1'` / `'0'` | Grey out servers that will refuse, instead of failing at handshake |
-| `pairing` | `'1'` / `'0'` | Reflects `SDK_ALLOW_REMOTE_PAIRING` |
+| Key           | Value                          | Why                                                                |
+| ------------- | ------------------------------ | ------------------------------------------------------------------ |
+| `name`        | friendly workspace / host name | So the list shows something better than a parsed service name      |
+| `pinRequired` | `'1'` / `'0'`                  | The list can say "PIN required" _before_ the user taps             |
+| `sdkEnabled`  | `'1'` / `'0'`                  | Grey out servers that will refuse, instead of failing at handshake |
+| `pairing`     | `'1'` / `'0'`                  | Reflects `SDK_ALLOW_REMOTE_PAIRING`                                |
 
 Keep TXT small — mDNS records are size-constrained and these are advisory hints,
 never authorisation. The server still enforces everything at the handshake.
@@ -418,16 +418,16 @@ The `error` reasons must stay distinguishable — `edit_mode_required` and
 
 A new settings group mirroring `WEBUI_ALLOW_*`:
 
-| Key | Default | Governs |
-| --- | --- | --- |
-| `REMOTE_ALLOW_IDENTIFY` | on | Identify overlay |
-| `REMOTE_ALLOW_REMOTE_SCRIPT_EXECUTION` | off | Running scripts / triggering events |
-| `REMOTE_ALLOW_WOL` | on | Wake-on-LAN (also needs global `SYSTEM_ALLOW_WOL`) |
-| `REMOTE_ALLOW_CLIENT_MANAGEMENT` | on | Client mutations |
-| `REMOTE_ALLOW_GROUP_MANAGEMENT` | on | Group mutations |
-| `REMOTE_ALLOW_MONITORING_MANAGEMENT` | on | Monitoring / dummy / FreeKiosk mutations |
-| `REMOTE_ALLOW_ALERT_MANAGEMENT` | on | Alert rule mutations |
-| `REMOTE_ALLOW_UNASSIGNED_CLIENTS` | on | Unassigned slot creation (also needs the global flag) |
+| Key                                    | Default | Governs                                               |
+| -------------------------------------- | ------- | ----------------------------------------------------- |
+| `REMOTE_ALLOW_IDENTIFY`                | on      | Identify overlay                                      |
+| `REMOTE_ALLOW_REMOTE_SCRIPT_EXECUTION` | off     | Running scripts / triggering events                   |
+| `REMOTE_ALLOW_WOL`                     | on      | Wake-on-LAN (also needs global `SYSTEM_ALLOW_WOL`)    |
+| `REMOTE_ALLOW_CLIENT_MANAGEMENT`       | on      | Client mutations                                      |
+| `REMOTE_ALLOW_GROUP_MANAGEMENT`        | on      | Group mutations                                       |
+| `REMOTE_ALLOW_MONITORING_MANAGEMENT`   | on      | Monitoring / dummy / FreeKiosk mutations              |
+| `REMOTE_ALLOW_ALERT_MANAGEMENT`        | on      | Alert rule mutations                                  |
+| `REMOTE_ALLOW_UNASSIGNED_CLIENTS`      | on      | Unassigned slot creation (also needs the global flag) |
 
 **Defaults match `WEBUI_ALLOW_*` exactly** — management categories on, script
 execution off. One rule for both remote surfaces is easier to hold in your head
@@ -495,8 +495,8 @@ management API lands.
 // for a device token.
 const { deviceToken } = await ShowTrakControlClient.pair({
   host: '192.168.1.50',
-  port: 3000,          // optional, defaults to DEFAULT_SERVER_PORT
-  pin: '1234',         // or pairingCode: '…' from a scanned QR
+  port: 3000, // optional, defaults to DEFAULT_SERVER_PORT
+  pin: '1234', // or pairingCode: '…' from a scanned QR
   deviceName: "Tom's iPhone",
   platform: 'ios',
 });
@@ -511,15 +511,15 @@ model it as a union so exactly one of `apiKey` / `deviceToken` is supplied. The
 **Typed pairing errors.** The app shows a different screen for each, so they
 cannot all collapse into a generic `error` string. Export a discriminated union:
 
-| Condition | App response |
-| --- | --- |
-| `invalid_pin` | Shake the keypad, let them retry |
-| `rate_limited` (with `retryAfterMs`) | Show a countdown |
-| `code_expired` | Ask them to refresh the QR on the server |
-| `pairing_disabled` | Explain, point at server settings |
-| `sdk_disabled` | Explain, point at server settings |
-| `token_revoked` | **Drop the stored token**, return to PIN entry |
-| `unreachable` | Offer manual entry / retry |
+| Condition                            | App response                                   |
+| ------------------------------------ | ---------------------------------------------- |
+| `invalid_pin`                        | Shake the keypad, let them retry               |
+| `rate_limited` (with `retryAfterMs`) | Show a countdown                               |
+| `code_expired`                       | Ask them to refresh the QR on the server       |
+| `pairing_disabled`                   | Explain, point at server settings              |
+| `sdk_disabled`                       | Explain, point at server settings              |
+| `token_revoked`                      | **Drop the stored token**, return to PIN entry |
+| `unreachable`                        | Offer manual entry / retry                     |
 
 **Discovery types.** The SDK cannot do mDNS itself (no portable implementation
 across Node, RN and the browser), but it should own the shape and the parsing so
@@ -527,7 +527,7 @@ every integration agrees:
 
 ```ts
 export interface DiscoveredServer {
-  identity: string;      // ServerIdentity token — the stable primary key
+  identity: string; // ServerIdentity token — the stable primary key
   name: string;
   host: string;
   port: number;
@@ -537,7 +537,7 @@ export interface DiscoveredServer {
   pairingEnabled: boolean;
 }
 
-export function ParseServiceTxt(txt: Record<string, unknown>, /* … */): DiscoveredServer | null;
+export function ParseServiceTxt(txt: Record<string, unknown> /* … */): DiscoveredServer | null;
 ```
 
 Also export the service constants (`_showtrak._tcp`, subtype `showtrakv3server`)
@@ -573,7 +573,7 @@ Three things this layer owes its consumers:
    internal column.
 2. **A `Capabilities` snapshot** — `client.getCapabilities()` returning which
    categories this session may mutate right now, given mode and permissions, so
-   the app can *hide* what is forbidden instead of offering it and failing. The
+   the app can _hide_ what is forbidden instead of offering it and failing. The
    Web UI renderer already builds an equivalent object; this is the same idea
    through a typed API.
 3. **Structured errors**, not thrown strings — the app must distinguish
@@ -598,7 +598,7 @@ and nothing more; every call is re-authorised server-side regardless.
 - **Licence: AGPL-3.0-only** (decided), matching the server. `LICENSE` is in place.
 - Bundle identifier: `io.showtrak.remote` (consistent with `io.showtrak.sdk` on Android)
 
-### 8.2 State model — the SDK *is* the store
+### 8.2 State model — the SDK _is_ the store
 
 `ShowTrakControlClient` already maintains caches updated by server pushes and
 emits `clientsChanged` / `tagsChanged` / `scriptsChanged` / `modeChanged` /
@@ -606,7 +606,7 @@ emits `clientsChanged` / `tagsChanged` / `scriptsChanged` / `modeChanged` /
 
 ```ts
 const clients = useSyncExternalStore(
-  (cb) => sdk.on('clientsChanged', cb),   // on() already returns the unsubscribe fn
+  (cb) => sdk.on('clientsChanged', cb), // on() already returns the unsubscribe fn
   () => sdk.getAllClients()
 );
 ```
@@ -623,7 +623,7 @@ Two caveats for the hook layer:
   call, memoise per change-event in the app's store adapter and note it as a
   candidate SDK improvement.
 - Detail reads (`clients.history(slug)`) are request/response, not pushed. Those
-  *are* server state with no local cache, so they get a small
+  _are_ server state with no local cache, so they get a small
   fetch-on-focus + invalidate-on-mutation helper. This is the one place a query
   cache would earn its keep; keep it hand-rolled and tiny rather than pulling in
   a library for a handful of screens.
@@ -664,11 +664,11 @@ exactly and cannot drift.
 Every management affordance is rendered from `client.getCapabilities()`, never
 hardcoded. Three states, three different treatments:
 
-| State | Treatment |
-| --- | --- |
-| Allowed | Normal, interactive |
-| Blocked by SHOW mode | Visible but disabled, with a one-tap "Switch to Edit mode" — the operator has the power to fix this, so offer it |
-| Blocked by permission | **Absent entirely.** The operator cannot fix it from the phone, so showing a dead control is noise |
+| State                 | Treatment                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Allowed               | Normal, interactive                                                                                              |
+| Blocked by SHOW mode  | Visible but disabled, with a one-tap "Switch to Edit mode" — the operator has the power to fix this, so offer it |
+| Blocked by permission | **Absent entirely.** The operator cannot fix it from the phone, so showing a dead control is noise               |
 
 That distinction matters: dead UI is both an App Review flag (§4) and a live-show
 annoyance, but hiding a mode-gated control would leave the operator confused about
@@ -774,13 +774,13 @@ State it plainly so the trade-offs are deliberate:
 
 ## 10. Testing
 
-| Layer | Approach |
-| --- | --- |
-| Server | Extend existing server tests — the lists in §5.7 and §6.5. The authorisation table and the capability-engine equivalence test are the highest-value tests in the whole project |
-| SDK | `node --test`, per repo convention; a fake Socket.IO server exercising pair → token → connect → rpc → revoke |
-| App logic | Extract pure logic (TXT parsing, history ranking, reconnect strategy, capability→UI mapping, form validation) into plain modules and unit-test them with no renderer |
-| App UI | **No jsdom.** Same call as the server and client repos — the cost/benefit does not land |
-| Device | Manual matrix: iOS + Android, mDNS on and blocked, PIN on and off, QR pairing, server restart mid-session, token revoked mid-session, mode flipped to SHOW mid-edit, app backgrounded through a show |
+| Layer     | Approach                                                                                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server    | Extend existing server tests — the lists in §5.7 and §6.5. The authorisation table and the capability-engine equivalence test are the highest-value tests in the whole project                       |
+| SDK       | `node --test`, per repo convention; a fake Socket.IO server exercising pair → token → connect → rpc → revoke                                                                                         |
+| App logic | Extract pure logic (TXT parsing, history ranking, reconnect strategy, capability→UI mapping, form validation) into plain modules and unit-test them with no renderer                                 |
+| App UI    | **No jsdom.** Same call as the server and client repos — the cost/benefit does not land                                                                                                              |
+| Device    | Manual matrix: iOS + Android, mDNS on and blocked, PIN on and off, QR pairing, server restart mid-session, token revoked mid-session, mode flipped to SHOW mid-edit, app backgrounded through a show |
 
 No CI coverage gate, consistent with the other repos.
 
@@ -803,16 +803,16 @@ No CI coverage gate, consistent with the other repos.
 
 ## 12. Phases and exit criteria
 
-| Phase | Repo | Work | Done when |
-| --- | --- | --- | --- |
-| **0a** ✅ | ShowTrakServer | PIN pairing on `/sdk`; `RemoteDevices` table + repository; paired-devices pane with working revoke; QR pairing codes; `SDK_ALLOW_REMOTE_PAIRING`; `ControlService.Identify`; enriched TXT | A scripted socket.io client pairs by PIN and by QR code, reconnects with the token, survives a restart, and is revoked mid-session. CI green. |
-| **0b** ✅ | ShowTrakServer | Extract capability engine to `RemoteAccess`; `rpc` on `/sdk`; Remote Permissions settings; grown push/read allowlists | The equivalence test proves the refactor changed no Web UI decision; a device token can mutate exactly what its permissions and mode allow, and an API key still cannot use `rpc` at all. CI green. |
-| **1** | ShowTrakServer-SDK-TS | 1.2.0 pairing + discovery types + identify; then 1.3.0 typed management API + `getCapabilities()` | Both flows exercised through the SDK's public API against a fake server. CI green, published. |
-| **2** | ShowTrakRemote | Scaffolding + CI; **validate Metro resolves the SDK on day one**; discovery, manual entry, PIN + QR pairing, history, connect; live client grid | A real phone discovers a real server, pairs both ways, and shows a live status grid that updates on server change. |
-| **3** | ShowTrakRemote | Show-time actions: scripts, events, WOL, identify, mode, alerts, save show; per-client sheet; groups + tags | Every show-time capability in §1 is dispatchable and reports success/failure. |
-| **4** | ShowTrakRemote | Management: client edit + detail/history, groups, monitoring, FreeKiosk, alert rules; capability-driven UI | Every management capability in §1 works, and each is correctly hidden or disabled per §8.4 across all permission/mode combinations. |
-| **5** | ShowTrakRemote | Foreground reconnect + stale banner, keep-awake, haptics, confirmations, permission-denied states, dark theme parity, demo mode | Survives the device matrix in §10. |
-| **6** | — | EAS Build, TestFlight, Play internal | Installed from a store track on a device that has never had a dev build. |
+| Phase     | Repo                  | Work                                                                                                                                                                                      | Done when                                                                                                                                                                                           |
+| --------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0a** ✅ | ShowTrakServer        | PIN pairing on `/sdk`; `RemoteDevices` table + repository; paired-devices pane with working revoke; QR pairing codes; `SDK_ALLOW_REMOTE_PAIRING`; `ControlService.Identify`; enriched TXT | A scripted socket.io client pairs by PIN and by QR code, reconnects with the token, survives a restart, and is revoked mid-session. CI green.                                                       |
+| **0b** ✅ | ShowTrakServer        | Extract capability engine to `RemoteAccess`; `rpc` on `/sdk`; Remote Permissions settings; grown push/read allowlists                                                                     | The equivalence test proves the refactor changed no Web UI decision; a device token can mutate exactly what its permissions and mode allow, and an API key still cannot use `rpc` at all. CI green. |
+| **1**     | ShowTrakServer-SDK-TS | 1.2.0 pairing + discovery types + identify; then 1.3.0 typed management API + `getCapabilities()`                                                                                         | Both flows exercised through the SDK's public API against a fake server. CI green, published.                                                                                                       |
+| **2**     | ShowTrakRemote        | Scaffolding + CI; **validate Metro resolves the SDK on day one**; discovery, manual entry, PIN + QR pairing, history, connect; live client grid                                           | A real phone discovers a real server, pairs both ways, and shows a live status grid that updates on server change.                                                                                  |
+| **3**     | ShowTrakRemote        | Show-time actions: scripts, events, WOL, identify, mode, alerts, save show; per-client sheet; groups + tags                                                                               | Every show-time capability in §1 is dispatchable and reports success/failure.                                                                                                                       |
+| **4**     | ShowTrakRemote        | Management: client edit + detail/history, groups, monitoring, FreeKiosk, alert rules; capability-driven UI                                                                                | Every management capability in §1 works, and each is correctly hidden or disabled per §8.4 across all permission/mode combinations.                                                                 |
+| **5**     | ShowTrakRemote        | Foreground reconnect + stale banner, keep-awake, haptics, confirmations, permission-denied states, dark theme parity, demo mode                                                           | Survives the device matrix in §10.                                                                                                                                                                  |
+| **6**     | —                     | EAS Build, TestFlight, Play internal                                                                                                                                                      | Installed from a store track on a device that has never had a dev build.                                                                                                                            |
 
 Phases 0a and 0b carry the design and security risk. Phase 4 is the largest by
 volume. Phases 2, 3 and 5 are execution.
@@ -823,20 +823,20 @@ volume. Phases 2, 3 and 5 are execution.
 
 All settled 2026-08-01. Recorded here so the reasoning survives the plan.
 
-| Decision | Outcome |
-| --- | --- |
-| v1 scope | **Full management**, not read-and-trigger — hence Phase 0b |
-| Licence | **AGPL-3.0-only**, matching the server. `LICENSE` in place |
-| QR pairing | **Built in Phase 0a**, alongside PIN entry |
-| Demo mode | **Built in Phase 5**, before submission |
+| Decision                    | Outcome                                                       |
+| --------------------------- | ------------------------------------------------------------- |
+| v1 scope                    | **Full management**, not read-and-trigger — hence Phase 0b    |
+| Licence                     | **AGPL-3.0-only**, matching the server. `LICENSE` in place    |
+| QR pairing                  | **Built in Phase 0a**, alongside PIN entry                    |
+| Demo mode                   | **Built in Phase 5**, before submission                       |
 | Remote Permissions defaults | **Match `WEBUI_ALLOW_*`** — management on, scripts off (§6.3) |
-| Permission scope | **Per-surface**, mirroring the Web UI model |
-| `SDK_ALLOW_REMOTE_PAIRING` | **`true`** — pairing works on a fresh install |
+| Permission scope            | **Per-surface**, mirroring the Web UI model                   |
+| `SDK_ALLOW_REMOTE_PAIRING`  | **`true`** — pairing works on a fresh install                 |
 
 **Deferred, not rejected: per-device permissions.** "The ASM's phone may identify
 but not delete" is a genuine want in larger houses, and it is the natural answer
 if the per-surface defaults ever prove too broad. Deferring it keeps Phase 0b's
-capability engine parameterised by *surface* alone, which is a materially simpler
+capability engine parameterised by _surface_ alone, which is a materially simpler
 thing to get right and to test. `RemoteDevices` (§5.2) has room to carry a
 permissions column when the time comes, so this stays cheap to add — do not design
 it away.

@@ -1,0 +1,360 @@
+// Demo mode — a canned workspace with no server behind it.
+//
+// Two problems share one solution here.
+//
+// App Review cannot reach a ShowTrak server. LAN-only apps get rejected as
+// non-functional often enough that submitting without a way to drive the whole
+// UI is a gamble, and a rejection costs about a week plus every resubmission
+// after it.
+//
+// And the app is largely built on a simulator, where there is no server either.
+// A demo workspace that exercises every screen is the difference between
+// developing against real state and developing against an empty list.
+//
+// It is a CONTROLLER, not a mock: it satisfies the same surface the SDK client
+// does, so every screen runs unmodified. Nothing in the UI knows demo mode
+// exists — which is the only way this stays honest as the app grows.
+
+import type {
+  Capabilities,
+  ClientView,
+  GroupView,
+  ScriptView,
+  TagView,
+} from '@showtrak/server-sdk';
+import { DeriveClientStatus, ClientLabel, StatusColour, StatusRgb } from '@showtrak/server-sdk';
+
+/**
+ * The slice of the SDK client the app actually uses.
+ *
+ * Structural rather than a class, so the demo controller is interchangeable with
+ * a real session at the type level and any screen reaching for something not
+ * listed here is a compile error rather than a runtime crash in demo mode.
+ */
+export interface Controller {
+  getAllClients(): ClientView[];
+  getClient(slug: string): ClientView | undefined;
+  getGroups(): GroupView[];
+  getTags(): TagView[];
+  getScripts(): ScriptView[];
+  getMode(): 'SHOW' | 'EDIT';
+  getAlertsEnabled(): boolean;
+  getCapabilities(): Capabilities;
+  getClientStatus(slug: string): ReturnType<typeof DeriveClientStatus> | undefined;
+  getClientStatusColour(slug: string): string | undefined;
+  getClientStatusRgb(slug: string): [number, number, number] | undefined;
+  getClientLabel(slug: string): string | undefined;
+  getGroupStatus(slug: string): ReturnType<typeof DeriveClientStatus>;
+  getTagStatus(slug: string): ReturnType<typeof DeriveClientStatus>;
+  getAllStatus(): ReturnType<typeof DeriveClientStatus>;
+  isConnected(): boolean;
+  disconnect(): void;
+
+  wolAll(): Promise<{ ok: boolean; detail: string }>;
+  wolClient(slug: string): Promise<{ ok: boolean; detail: string }>;
+  wolGroup(slug: string): Promise<{ ok: boolean; detail: string }>;
+  runScriptOnClient(slug: string, scriptSlug: string): Promise<{ ok: boolean; detail: string }>;
+  runScriptOnGroup(slug: string, scriptSlug: string): Promise<{ ok: boolean; detail: string }>;
+  runScriptOnAll(scriptSlug: string): Promise<{ ok: boolean; detail: string }>;
+  identify(slug: string): Promise<{ ok: boolean; detail: string }>;
+  stopIdentify(slug: string): Promise<{ ok: boolean; detail: string }>;
+  enterShowMode(): Promise<{ ok: boolean; detail: string }>;
+  enterEditMode(): Promise<{ ok: boolean; detail: string }>;
+  toggleMode(): Promise<{ ok: boolean; detail: string }>;
+  alertsOn(): Promise<{ ok: boolean; detail: string }>;
+  alertsOff(): Promise<{ ok: boolean; detail: string }>;
+  saveShow(): Promise<{ ok: boolean; detail: string }>;
+
+  createGroup(title: string): Promise<{ ok: boolean }>;
+  renameGroup(groupId: number, title: string): Promise<{ ok: boolean }>;
+  deleteGroup(groupId: number): Promise<{ ok: boolean }>;
+  updateClient(uuid: string, changes: Record<string, unknown>): Promise<{ ok: boolean }>;
+
+  refreshCapabilities(): Promise<Capabilities>;
+}
+
+// A workspace with enough variety that every visual state has something to show:
+// online, degraded, offline, an unassigned slot, and each of the non-client
+// entity kinds the server projects into the same list.
+function DemoClients(): ClientView[] {
+  return [
+    Entity({ Slug: 'foh-playback', Nickname: 'FOH Playback', Hostname: 'FOH-PC-01', GroupID: 1 }),
+    Entity({ Slug: 'foh-backup', Nickname: 'FOH Backup', Hostname: 'FOH-PC-02', GroupID: 1 }),
+    Entity({
+      Slug: 'stage-left',
+      Nickname: 'Stage Left Projector PC',
+      Hostname: 'SL-PC-01',
+      GroupID: 2,
+      Degraded: true,
+    }),
+    Entity({
+      Slug: 'stage-right',
+      Nickname: 'Stage Right Projector PC',
+      Hostname: 'SR-PC-01',
+      GroupID: 2,
+      Online: false,
+    }),
+    Entity({ Slug: 'lx-desk', Nickname: 'Lighting Desk', Hostname: 'LX-01', GroupID: 3 }),
+    Entity({
+      Slug: 'spare-slot',
+      Nickname: 'Spare Slot',
+      Hostname: null,
+      GroupID: 3,
+      Unassigned: true,
+      Online: false,
+    }),
+    Entity({
+      Type: 'monitor',
+      UUID: 'monitor:1',
+      Slug: 'ups-fault',
+      Nickname: 'UPS Fault Relay',
+      GroupID: 4,
+    }),
+    Entity({
+      Type: 'monitor',
+      UUID: 'monitor:2',
+      Slug: 'core-switch',
+      Nickname: 'Core Switch',
+      GroupID: 4,
+      Online: false,
+    }),
+    Entity({
+      Type: 'dummy',
+      UUID: 'dummy:1',
+      Slug: 'house-lights',
+      Nickname: 'House Lights Controller',
+      GroupID: 4,
+    }),
+    Entity({
+      Type: 'freekiosk',
+      UUID: 'kiosk:1',
+      Slug: 'lobby-kiosk',
+      Nickname: 'Lobby Kiosk',
+      GroupID: 5,
+      Degraded: true,
+    }),
+  ];
+}
+
+function Entity(overrides: Partial<ClientView> & { Slug: string }): ClientView {
+  return {
+    Type: 'client',
+    UUID: `demo-${overrides.Slug}`,
+    Nickname: null,
+    Hostname: null,
+    OperatingSystem: 'Windows 11',
+    VersionLabel: '3.18.0',
+    GroupID: null,
+    Online: true,
+    Degraded: false,
+    Unassigned: false,
+    Integrated: false,
+    Identifying: false,
+    ...overrides,
+  } as ClientView;
+}
+
+const DEMO_GROUPS: GroupView[] = [
+  { GroupID: 1, Title: 'Front of House', Slug: 'front-of-house', Weight: 0 },
+  { GroupID: 2, Title: 'Stage', Slug: 'stage', Weight: 1 },
+  { GroupID: 3, Title: 'Control', Slug: 'control', Weight: 2 },
+  { GroupID: 4, Title: 'Infrastructure', Slug: 'infrastructure', Weight: 3 },
+  { GroupID: 5, Title: 'Front of House Public', Slug: 'foh-public', Weight: 4 },
+];
+
+const DEMO_TAGS: TagView[] = [
+  {
+    TagID: 1,
+    Slug: 'projectors',
+    Colour: 4,
+    Icon: 'projector',
+    Display: 'both',
+    Scope: { Workspace: false, Groups: [2], Clients: [], Tags: [] },
+  },
+  {
+    TagID: 2,
+    Slug: 'critical',
+    Colour: 0,
+    Icon: 'exclamation-triangle',
+    Display: 'both',
+    Scope: { Workspace: false, Groups: [1, 4], Clients: [], Tags: [] },
+  },
+] as unknown as TagView[];
+
+const DEMO_SCRIPTS: ScriptView[] = [
+  { ID: 'reboot', Name: 'Reboot', ColourIndex: 0 },
+  { ID: 'launch-playback', Name: 'Launch Playback', ColourIndex: 3 },
+  { ID: 'kill-playback', Name: 'Kill Playback', ColourIndex: 1 },
+  { ID: 'clear-cache', Name: 'Clear Cache', ColourIndex: 6 },
+] as unknown as ScriptView[];
+
+/**
+ * Build a demo controller.
+ *
+ * `onChange` is the session's notify hook, so a demo mutation re-renders exactly
+ * as a server push would — including the small delays below. Instant, always-
+ * successful actions would make demo mode feel unlike the real thing in the one
+ * dimension a reviewer actually judges: whether the app does something.
+ */
+export function CreateDemoController(onChange: () => void): Controller {
+  let Clients = DemoClients();
+  let Mode: 'SHOW' | 'EDIT' = 'SHOW';
+  let AlertsEnabled = true;
+  let Groups = [...DEMO_GROUPS];
+  let NextGroupId = 6;
+
+  const Find = (slug: string) => Clients.find((Entry) => Entry.Slug === slug);
+
+  const Ok = async (detail: string) => {
+    // A beat, so the UI's pending state is visible rather than flickering. Real
+    // commands cross a network and take about this long.
+    await new Promise((resolve) => setTimeout(resolve, 220));
+    onChange();
+    return { ok: true, detail };
+  };
+
+  const MembersOfGroup = (slug: string) => {
+    const Group = Groups.find((Entry) => Entry.Slug === slug);
+    if (!Group) return [];
+    return Clients.filter((Entry) => Entry.GroupID === Group.GroupID);
+  };
+
+  const Aggregate = (Members: ClientView[]) => {
+    if (!Members.length) return 'OFFLINE' as const;
+    const Statuses = Members.map(DeriveClientStatus);
+    if (Statuses.every((Status) => Status === 'IDLE')) return 'IDLE' as const;
+    if (Statuses.every((Status) => Status === 'OFFLINE')) return 'OFFLINE' as const;
+    if (Statuses.every((Status) => Status === 'ONLINE')) return 'ONLINE' as const;
+    return 'DEGRADED' as const;
+  };
+
+  return {
+    getAllClients: () => Clients,
+    getClient: (slug) => Find(slug),
+    getGroups: () => Groups,
+    getTags: () => DEMO_TAGS,
+    getScripts: () => DEMO_SCRIPTS,
+    getMode: () => Mode,
+    getAlertsEnabled: () => AlertsEnabled,
+    getCapabilities: (): Capabilities => ({
+      editMode: Mode === 'EDIT',
+      clientManagement: Mode === 'EDIT',
+      groupManagement: Mode === 'EDIT',
+      monitoringManagement: Mode === 'EDIT',
+      alertManagement: Mode === 'EDIT',
+      identify: true,
+      scripts: true,
+      wol: true,
+    }),
+    getClientStatus: (slug) => {
+      const Client = Find(slug);
+      return Client ? DeriveClientStatus(Client) : undefined;
+    },
+    getClientStatusColour: (slug) => {
+      const Client = Find(slug);
+      return Client ? StatusColour(DeriveClientStatus(Client)) : undefined;
+    },
+    getClientStatusRgb: (slug) => {
+      const Client = Find(slug);
+      return Client ? StatusRgb(DeriveClientStatus(Client)) : undefined;
+    },
+    getClientLabel: (slug) => {
+      const Client = Find(slug);
+      return Client ? ClientLabel(Client) : undefined;
+    },
+    getGroupStatus: (slug) => Aggregate(MembersOfGroup(slug)),
+    getTagStatus: () => Aggregate(Clients),
+    getAllStatus: () => Aggregate(Clients),
+    isConnected: () => true,
+    disconnect: () => {},
+
+    wolAll: () => Ok('Wake sent to every client'),
+    wolClient: (slug) => Ok(`Wake sent to ${slug}`),
+    wolGroup: (slug) => Ok(`Wake sent to ${slug}`),
+    runScriptOnClient: (slug, script) => Ok(`Ran ${script} on ${slug}`),
+    runScriptOnGroup: (slug, script) => Ok(`Ran ${script} on ${slug}`),
+    runScriptOnAll: (script) => Ok(`Ran ${script} everywhere`),
+
+    identify: async (slug) => {
+      // Actually flip the flag: the point of identify is visible feedback, and a
+      // demo that silently succeeds teaches nothing about what the control does.
+      Clients = Clients.map((Entry) =>
+        Entry.Slug === slug ? { ...Entry, Identifying: true } : Entry
+      );
+      return Ok(`Identifying ${slug}`);
+    },
+    stopIdentify: async (slug) => {
+      Clients = Clients.map((Entry) =>
+        Entry.Slug === slug ? { ...Entry, Identifying: false } : Entry
+      );
+      return Ok(`Stopped identifying ${slug}`);
+    },
+
+    enterShowMode: async () => {
+      Mode = 'SHOW';
+      return Ok('Show mode');
+    },
+    enterEditMode: async () => {
+      Mode = 'EDIT';
+      return Ok('Edit mode');
+    },
+    toggleMode: async () => {
+      Mode = Mode === 'SHOW' ? 'EDIT' : 'SHOW';
+      return Ok(`${Mode === 'SHOW' ? 'Show' : 'Edit'} mode`);
+    },
+    alertsOn: async () => {
+      AlertsEnabled = true;
+      return Ok('Alerts on');
+    },
+    alertsOff: async () => {
+      AlertsEnabled = false;
+      return Ok('Alerts off');
+    },
+    saveShow: () => Ok('Show saved'),
+
+    createGroup: async (title) => {
+      const Slug = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      Groups = [
+        ...Groups,
+        { GroupID: NextGroupId, Title: title, Slug: Slug || `group-${NextGroupId}`, Weight: 99 },
+      ];
+      NextGroupId += 1;
+      await Ok('Group created');
+      return { ok: true };
+    },
+    renameGroup: async (groupId, title) => {
+      Groups = Groups.map((Group) =>
+        Group.GroupID === groupId ? { ...Group, Title: title } : Group
+      );
+      await Ok('Group renamed');
+      return { ok: true };
+    },
+    deleteGroup: async (groupId) => {
+      Groups = Groups.filter((Group) => Group.GroupID !== groupId);
+      Clients = Clients.map((Entry) =>
+        Entry.GroupID === groupId ? { ...Entry, GroupID: null } : Entry
+      );
+      await Ok('Group deleted');
+      return { ok: true };
+    },
+    updateClient: async (uuid, changes) => {
+      Clients = Clients.map((Entry) => (Entry.UUID === uuid ? { ...Entry, ...changes } : Entry));
+      await Ok('Client updated');
+      return { ok: true };
+    },
+
+    refreshCapabilities: async () => ({
+      editMode: Mode === 'EDIT',
+      clientManagement: Mode === 'EDIT',
+      groupManagement: Mode === 'EDIT',
+      monitoringManagement: Mode === 'EDIT',
+      alertManagement: Mode === 'EDIT',
+      identify: true,
+      scripts: true,
+      wol: true,
+    }),
+  };
+}

@@ -1,0 +1,18 @@
+{
+  // Compiles the renderer-free modules so `node --test` can run them directly.
+  //
+  // The app itself is bundled by Metro and never uses this output. It exists
+  // because the repo runs no jsdom — pure logic is extracted deliberately so it
+  // can be tested without booting React Native, and Node needs plain JS to do
+  // that.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "outDir": "dist-test",
+    "rootDir": "src/lib"
+  },
+  "include": ["src/lib/wording.ts"]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "showtrak-remote",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@showtrak/server-sdk": "file:../ShowTrakServer-SDK-TS",
+    "expo": "~57.0.9",
+    "expo-camera": "~57.0.3",
+    "expo-constants": "~57.0.8",
+    "expo-haptics": "~57.0.1",
+    "expo-keep-awake": "~57.0.1",
+    "expo-linking": "~57.0.4",
+    "expo-router": "~57.0.9",
+    "expo-secure-store": "~57.0.1",
+    "expo-status-bar": "~57.0.1",
+    "expo-system-ui": "~57.0.2",
+    "react": "19.2.3",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-zeroconf": "^0.14.0"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-shorthand-properties": "^7.29.7",
+    "@babel/preset-env": "^7.29.7",
+    "@eslint/js": "^10.0.1",
+    "@types/react": "~19.2.2",
+    "eslint": "^10.8.0",
+    "globals": "^17.8.0",
+    "prettier": "^3.9.6",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.65.0"
+  },
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "prebuild": "expo prebuild --clean",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier -w .",
+    "format:check": "prettier --check .",
+    "test": "node --test \"src/**/*.test.mjs\"",
+    "pretest": "tsc -p tsconfig.test.json"
+  },
+  "private": true
+}
