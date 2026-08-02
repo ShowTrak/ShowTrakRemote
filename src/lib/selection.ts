@@ -134,6 +134,53 @@ function Plural(count: number): string {
 }
 
 /**
+ * The runnable scripts for a set of clients.
+ *
+ * Shared by the workspace's Actions sheet and the single-client panel, so a
+ * script carries the same colour, the same confirmation and the same wording
+ * wherever it is run from — the operator should not have to work out whether
+ * "Restart Client" from one screen is the same thing as from the other.
+ *
+ * Offered for every script in the catalogue rather than filtered by OS: the
+ * server owns script targeting (OS support, whitelists, tag restrictions) and
+ * does not publish those rules over the control API, so filtering here would
+ * mean guessing at them. It refuses what it should refuse, and the button
+ * reports what it said.
+ *
+ * Named per target when there is exactly one, because "Run Restart Client on
+ * FOH-PC-01?" is a question an operator can answer at a glance and "on 1 client"
+ * is one they have to go back and check.
+ */
+export function BuildScriptActions({
+  clients,
+  scripts,
+  capabilities,
+}: {
+  clients: readonly ClientView[];
+  scripts: readonly ScriptView[];
+  capabilities: Capabilities;
+}): Action[] {
+  if (!capabilities.scripts || clients.length === 0) return [];
+
+  const Targets = clients.map(Target);
+  const Where =
+    clients.length === 1
+      ? (((clients[0]?.Nickname || '').trim() ||
+          (clients[0]?.Hostname || '').trim() ||
+          Targets[0]) as string)
+      : Plural(clients.length);
+
+  return scripts.map((Script) => ({
+    key: `script:${Script.ID}`,
+    label: Script.Name || Script.ID,
+    icon: 'terminal-outline',
+    colour: ScriptColour(Script.Colour),
+    confirm: Script.Confirmation ? `Run “${Script.Name || Script.ID}” on ${Where}?` : undefined,
+    kind: { type: 'script', scriptId: Script.ID, targets: Targets },
+  }));
+}
+
+/**
  * Build the action list for a selection.
  *
  * Capabilities gate whole verbs, and they are a UI affordance only — the server
@@ -154,28 +201,8 @@ export function BuildActions({
   /** Whether every selectable entity is already in the selection. */
   allSelected: boolean;
 }): Action[] {
-  const Actions: Action[] = [];
   const Clients = summary.clients;
-
-  // --- Scripts ---------------------------------------------------------------
-  // Offered for every script in the catalogue rather than filtered by OS: the
-  // server owns script targeting (OS support, whitelists, tag restrictions) and
-  // does not publish those rules over the control API, so filtering here would
-  // mean guessing. It refuses what it should refuse, and the button reports it.
-  if (capabilities.scripts && Clients.length > 0) {
-    for (const Script of scripts) {
-      Actions.push({
-        key: `script:${Script.ID}`,
-        label: Script.Name || Script.ID,
-        icon: 'terminal-outline',
-        colour: ScriptColour(Script.Colour),
-        confirm: Script.Confirmation
-          ? `Run “${Script.Name || Script.ID}” on ${Plural(Clients.length)}?`
-          : undefined,
-        kind: { type: 'script', scriptId: Script.ID, targets: Clients.map(Target) },
-      });
-    }
-  }
+  const Actions: Action[] = BuildScriptActions({ clients: Clients, scripts, capabilities });
 
   // --- Identify --------------------------------------------------------------
   // Split rather than toggled, exactly as the desktop splits it: with a mixed

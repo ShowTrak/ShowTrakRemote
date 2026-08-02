@@ -21,9 +21,10 @@
 // session — no EDIT mode, no permission. So this works fully on a device that
 // may not change a single thing, which is the common case during a show.
 //
-// The desktop panel is read-only and this one is nearly so: the two actions kept
-// are the ones that only make sense with the machine in front of you, which is
-// the situation a phone is in and a desk is not.
+// The desktop panel is read-only and this one is nearly so. The three verbs it
+// carries are the ones that only make sense with the machine in front of you,
+// which is the situation a phone is in and a desk is not: identify it, wake it,
+// or run a script on it without walking back to the grid to select it first.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, Stack } from 'expo-router';
@@ -39,9 +40,11 @@ import {
   type UsbDeviceView,
 } from '@showtrak/server-sdk';
 
+import { BuildScriptActions, type Action } from '../../../src/lib/selection';
 import { BuildStatusBlocks, LiveState, type BlockState } from '../../../src/lib/timeline';
-import { useCapabilities, useClient } from '../../../src/state/hooks';
+import { useCapabilities, useClient, useScripts } from '../../../src/state/hooks';
 import { Act, Session } from '../../../src/state/session';
+import { ActionSheet } from '../../../src/ui/action-sheet';
 import { EmptyState } from '../../../src/ui/components';
 import { Field, GhostCard, GhostRow, Meter, PanelHeading } from '../../../src/ui/detail';
 import { TimelineLegend, TimelineSection } from '../../../src/ui/timeline';
@@ -70,9 +73,12 @@ export default function ClientScreen() {
   const Client = useClient(Slug);
   const Capabilities = useCapabilities();
 
+  const Scripts = useScripts();
+
   const [Loaded, SetLoaded] = useState<Detail>(EMPTY);
   const [Loading, SetLoading] = useState(true);
   const [Family, SetFamily] = useState<'IPv4' | 'IPv6'>('IPv4');
+  const [SheetOpen, SetSheetOpen] = useState(false);
 
   const Uuid = Client?.UUID;
 
@@ -122,6 +128,30 @@ export default function ClientScreen() {
   }, [Client?.Online, Load]);
 
   const Blocks = useMemo(() => BuildStatusBlocks(Loaded.history), [Loaded.history]);
+
+  // Built from the same helper the workspace uses, against a one-client
+  // "selection". Empty for a monitor or dummy, which have nothing to run a
+  // script on, and empty when the permission is off — so the control simply is
+  // not there rather than being there and failing.
+  const ScriptActions = useMemo(
+    () =>
+      BuildScriptActions({
+        clients: Client && String(Client.Type) === 'client' ? [Client] : [],
+        scripts: Scripts,
+        capabilities: Capabilities,
+      }),
+    [Client, Scripts, Capabilities]
+  );
+
+  const RunScript = useCallback(
+    (action: Action): Promise<{ ok: boolean; detail: string }> => {
+      if (action.kind.type !== 'script')
+        return Promise.resolve({ ok: false, detail: 'Not a script' });
+      const ScriptId = action.kind.scriptId;
+      return Act((Controller) => Controller.runScriptOnClient(Slug, ScriptId));
+    },
+    [Slug]
+  );
 
   if (!Client) {
     return (
@@ -190,11 +220,13 @@ export default function ClientScreen() {
 
         {/* --- Actions ---------------------------------------------------------
           Not on the desktop's panel, and deliberately: identifying a machine
-          only helps if you are standing where you can see it flash, and waking
-          one you are looking at is the other thing a phone is for. Both are
-          hidden entirely when the permission is absent, because the operator
-          cannot grant it themselves and a dead control is noise. */}
-        {IsRealClient && (Capabilities.identify || Capabilities.wol) ? (
+          only helps if you are standing where you can see it flash, waking one
+          you are looking at is the other thing a phone is for, and having
+          walked to a rack you should not have to walk back to the grid to run
+          a script on the machine in front of you.
+          Each is hidden entirely when its permission is absent, because the
+          operator cannot grant it themselves and a dead control is noise. */}
+        {IsRealClient && (Capabilities.identify || Capabilities.wol || ScriptActions.length) ? (
           <View style={Styles.Actions}>
             {Capabilities.identify ? (
               <ActionChip
@@ -214,6 +246,18 @@ export default function ClientScreen() {
                 label="Wake on LAN"
                 disabled={Status === 'ONLINE'}
                 onPress={() => Act((Controller) => Controller.wolClient(Slug))}
+              />
+            ) : null}
+            {/* A sheet rather than a stack of buttons: a workspace can carry
+                twenty scripts, and twenty buttons would push the machine's
+                actual details off the screen this panel exists to show. It is
+                the SAME sheet the workspace uses, so a script confirms and
+                reports identically wherever it is run from. */}
+            {ScriptActions.length ? (
+              <ActionChip
+                icon="terminal-outline"
+                label="Run script"
+                onPress={() => SetSheetOpen(true)}
               />
             ) : null}
           </View>
@@ -292,6 +336,14 @@ export default function ClientScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <ActionSheet
+        visible={SheetOpen}
+        title={Label}
+        actions={ScriptActions}
+        onClose={() => SetSheetOpen(false)}
+        onRun={RunScript}
+      />
     </>
   );
 }
@@ -540,7 +592,8 @@ function ActionChip({
   label: string;
   active?: boolean;
   disabled?: boolean;
-  onPress: () => Promise<{ ok: boolean; detail: string }>;
+  /** A command to await, or a plain handler for anything local. */
+  onPress: () => void | Promise<{ ok: boolean; detail: string }>;
 }) {
   const [Busy, SetBusy] = useState(false);
   return (
@@ -550,8 +603,12 @@ function ActionChip({
       accessibilityState={{ disabled: disabled || Busy, busy: Busy }}
       disabled={disabled || Busy}
       onPress={() => {
+        const Result = onPress();
+        // Only a command has anything to wait for; opening a sheet does not,
+        // and spinning on it would flash the button for no reason.
+        if (!Result) return;
         SetBusy(true);
-        void onPress().finally(() => SetBusy(false));
+        void Result.finally(() => SetBusy(false));
       }}
       style={({ pressed }) => [
         Styles.Chip,

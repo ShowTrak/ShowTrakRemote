@@ -10,6 +10,7 @@ import test from 'node:test';
 
 import {
   BuildActions,
+  BuildScriptActions,
   SummariseSelection,
   ToggleGroup,
   ToggleSelected,
@@ -155,6 +156,65 @@ test('select all disappears once everything is selected', () => {
 
 test('an empty selection offers only select all', () => {
   assert.deepEqual(Keys(Build([Entity('a')], [])), ['select-all']);
+});
+
+// --- Scripts on their own (the single-client panel) ---------------------------
+
+test('a single client is confirmed by name, not by a count', () => {
+  // "Run Restart Client on FOH-PC-01?" is answerable at a glance. "on 1 client"
+  // sends the operator back to check which one they were looking at.
+  const [Reboot] = BuildScriptActions({
+    clients: [Entity('foh', { Nickname: 'FOH Playback' })],
+    scripts: SCRIPTS,
+    capabilities: ALL_ON,
+  });
+  assert.match(Reboot.confirm, /on FOH Playback\?$/);
+});
+
+test('a nameless client falls back to its hostname, then its slug', () => {
+  const ByHost = BuildScriptActions({
+    clients: [Entity('foh', { Hostname: 'FOH-PC-01' })],
+    scripts: SCRIPTS,
+    capabilities: ALL_ON,
+  });
+  assert.match(ByHost[0].confirm, /on FOH-PC-01\?$/);
+
+  const BySlug = BuildScriptActions({
+    clients: [Entity('foh')],
+    scripts: SCRIPTS,
+    capabilities: ALL_ON,
+  });
+  assert.match(BySlug[0].confirm, /on foh\?$/);
+});
+
+test('several clients are confirmed by count', () => {
+  const [Reboot] = BuildScriptActions({
+    clients: [Entity('a'), Entity('b')],
+    scripts: SCRIPTS,
+    capabilities: ALL_ON,
+  });
+  assert.match(Reboot.confirm, /on 2 clients\?$/);
+});
+
+test('no scripts without the permission, and none for nothing', () => {
+  assert.deepEqual(
+    BuildScriptActions({ clients: [Entity('a')], scripts: SCRIPTS, capabilities: NONE_ON }),
+    []
+  );
+  assert.deepEqual(BuildScriptActions({ clients: [], scripts: SCRIPTS, capabilities: ALL_ON }), []);
+});
+
+test('the workspace sheet and the client panel produce the same script entries', () => {
+  // One helper behind both, so a script cannot end up a different colour or
+  // carry a different confirmation depending on where it was run from.
+  const Client = Entity('a', { Nickname: 'Alpha' });
+  const Panel = BuildScriptActions({
+    clients: [Client],
+    scripts: SCRIPTS,
+    capabilities: ALL_ON,
+  });
+  const Sheet = Build([Client], ['a']).filter((Action) => Action.key.startsWith('script:'));
+  assert.deepEqual(Sheet, Panel);
 });
 
 test('actions address entities by slug, falling back to UUID', () => {
