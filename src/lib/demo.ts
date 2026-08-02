@@ -23,6 +23,7 @@ import type {
   HistorySample,
   NamedHistorySeries,
   RpcResult,
+  ScriptExecutionView,
   ScriptView,
   TagView,
 } from '@showtrak/server-sdk';
@@ -41,6 +42,7 @@ export interface Controller {
   getGroups(): GroupView[];
   getTags(): TagView[];
   getScripts(): ScriptView[];
+  getScriptExecutions(): ScriptExecutionView[];
   getMode(): 'SHOW' | 'EDIT';
   getAlertsEnabled(): boolean;
   getCapabilities(): Capabilities;
@@ -307,6 +309,10 @@ export function CreateDemoController(onChange: () => void): Controller {
     getGroups: () => Groups,
     getTags: () => DEMO_TAGS,
     getScripts: () => DEMO_SCRIPTS,
+    // Demo mode has no agent to run anything, so nothing is ever executing.
+    // An invented progress bar would be the one part of the demo that claims
+    // something is happening when nothing is.
+    getScriptExecutions: () => [],
     getMode: () => Mode,
     getAlertsEnabled: () => AlertsEnabled,
     getCapabilities: (): Capabilities => ({

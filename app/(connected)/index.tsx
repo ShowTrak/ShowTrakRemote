@@ -60,10 +60,12 @@ import {
   ToggleSelected,
   type Action,
 } from '../../src/lib/selection';
+import { VisibleExecutions } from '../../src/lib/executions';
 import {
   useCapabilities,
   useClients,
   useGroups,
+  useScriptExecutions,
   useScripts,
   useSession,
   useTags,
@@ -71,6 +73,7 @@ import {
 import { Act, Session } from '../../src/state/session';
 import { EmptyState } from '../../src/ui/components';
 import { ActionSheet } from '../../src/ui/action-sheet';
+import { ExecutionPanel } from '../../src/ui/executions';
 import { CompactStatusRow, StatusDot, StatusLabel, StatusTile } from '../../src/ui/status';
 import { ALL_TAGS, TagFilter } from '../../src/ui/tag-filter';
 import { ModePill } from './_layout';
@@ -89,6 +92,7 @@ export default function WorkspaceScreen() {
   const Groups = useGroups();
   const Tags = useTags();
   const Scripts = useScripts();
+  const Executions = useScriptExecutions();
   const Capabilities = useCapabilities();
   const { stale, server, demo } = useSession();
   const { width } = useWindowDimensions();
@@ -125,6 +129,12 @@ export default function WorkspaceScreen() {
   }, [Clients, SelectedTag, Controller]);
 
   const Sections = useMemo(() => BuildSections(Visible, Groups), [Visible, Groups]);
+
+  // Every execution the server knows about, not just this device's: a script
+  // someone started at the desk is still something happening to these machines,
+  // and a phone that only showed its own would be a worse view of the room than
+  // the desk it is standing next to.
+  const LiveExecutions = useMemo(() => VisibleExecutions(Executions), [Executions]);
 
   // --- Selection -------------------------------------------------------------
 
@@ -352,6 +362,13 @@ export default function WorkspaceScreen() {
           )
         )}
       </ScrollView>
+
+      {/* Floats above the selection bar when both are up: what a script is
+          doing to the room outranks what you have currently got selected. */}
+      <ExecutionPanel
+        executions={LiveExecutions}
+        bottomInset={Insets.bottom + (Selecting ? MinTouchTarget + Spacing.Medium : 0)}
+      />
 
       {/* The Web UI's bottom bar, and only while it has something to say. It is
           not a tab bar — it is the selection and its one verb — so it comes and

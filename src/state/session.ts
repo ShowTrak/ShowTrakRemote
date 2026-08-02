@@ -170,6 +170,7 @@ export const Session = {
       Instance.on('clientsChanged', Notify),
       Instance.on('tagsChanged', Notify),
       Instance.on('scriptsChanged', Notify),
+      Instance.on('scriptExecutionsChanged', Notify),
       Instance.on('modeChanged', Notify),
       Instance.on('alertsChanged', Notify),
       Instance.on('capabilitiesChanged', Notify),
@@ -287,6 +288,9 @@ export const Read = {
   },
   scripts() {
     return Client ? Client.getScripts() : [];
+  },
+  scriptExecutions() {
+    return Client ? Client.getScriptExecutions() : [];
   },
   mode(): 'SHOW' | 'EDIT' {
     return Client ? Client.getMode() : 'SHOW';

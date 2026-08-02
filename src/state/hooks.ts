@@ -17,6 +17,7 @@ import type {
   Capabilities,
   ClientView,
   GroupView,
+  ScriptExecutionView,
   ScriptView,
   TagView,
 } from '@showtrak/server-sdk';
@@ -42,6 +43,7 @@ const ReadGroups = CreateRevisionCache<GroupView[]>(() => Read.groups());
 const ReadTags = CreateRevisionCache<TagView[]>(() => Read.tags());
 const ReadScripts = CreateRevisionCache<ScriptView[]>(() => Read.scripts());
 const ReadCapabilities = CreateRevisionCache<Capabilities>(() => Read.capabilities());
+const ReadExecutions = CreateRevisionCache<ScriptExecutionView[]>(() => Read.scriptExecutions());
 
 export function useSession(): SessionSnapshot {
   return useSyncExternalStore(Session.subscribe, Session.getSnapshot, Session.getSnapshot);
@@ -66,6 +68,17 @@ export function useTags(): TagView[] {
 
 export function useScripts(): ScriptView[] {
   return useSyncExternalStore(Session.subscribe, ReadScripts, ReadScripts);
+}
+
+/**
+ * Script executions the server currently knows about, in its own order.
+ *
+ * Includes settled ones — the server keeps a finished execution so an operator
+ * can see what a run did — so anything wanting only live work filters on
+ * `Status === 'Pending'`.
+ */
+export function useScriptExecutions(): ScriptExecutionView[] {
+  return useSyncExternalStore(Session.subscribe, ReadExecutions, ReadExecutions);
 }
 
 export function useMode(): 'SHOW' | 'EDIT' {

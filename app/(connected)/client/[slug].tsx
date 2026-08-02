@@ -40,11 +40,18 @@ import {
   type UsbDeviceView,
 } from '@showtrak/server-sdk';
 
+import { VisibleExecutions } from '../../../src/lib/executions';
 import { BuildScriptActions, type Action } from '../../../src/lib/selection';
 import { BuildStatusBlocks, LiveState, type BlockState } from '../../../src/lib/timeline';
-import { useCapabilities, useClient, useScripts } from '../../../src/state/hooks';
+import {
+  useCapabilities,
+  useClient,
+  useScriptExecutions,
+  useScripts,
+} from '../../../src/state/hooks';
 import { Act, Session } from '../../../src/state/session';
 import { ActionSheet } from '../../../src/ui/action-sheet';
+import { ExecutionPanel } from '../../../src/ui/executions';
 import { EmptyState } from '../../../src/ui/components';
 import { Field, GhostCard, GhostRow, Meter, PanelHeading } from '../../../src/ui/detail';
 import { TimelineLegend, TimelineSection } from '../../../src/ui/timeline';
@@ -74,6 +81,7 @@ export default function ClientScreen() {
   const Capabilities = useCapabilities();
 
   const Scripts = useScripts();
+  const Executions = useScriptExecutions();
 
   const [Loaded, SetLoaded] = useState<Detail>(EMPTY);
   const [Loading, SetLoading] = useState(true);
@@ -141,6 +149,13 @@ export default function ClientScreen() {
         capabilities: Capabilities,
       }),
     [Client, Scripts, Capabilities]
+  );
+
+  // Only this machine's work. Matched on UUID rather than slug because that is
+  // what an execution carries, and a client can be re-slugged mid-run.
+  const LiveExecutions = useMemo(
+    () => VisibleExecutions(Executions, { clientUuid: Uuid }),
+    [Executions, Uuid]
   );
 
   const RunScript = useCallback(
@@ -262,6 +277,11 @@ export default function ClientScreen() {
             ) : null}
           </View>
         ) : null}
+
+        {/* In the flow rather than floating: a script fired from the button
+            above should report back where the button was, not from the bottom
+            of a screen the operator has since scrolled away from. */}
+        <ExecutionPanel executions={LiveExecutions} inline />
 
         {/* --- Details --------------------------------------------------------- */}
         <PanelHeading>Details</PanelHeading>

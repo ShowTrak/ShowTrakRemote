@@ -18,6 +18,7 @@
     "src/lib/wording.ts",
     "src/lib/sections.ts",
     "src/lib/timeline.ts",
-    "src/lib/selection.ts"
+    "src/lib/selection.ts",
+    "src/lib/executions.ts"
   ]
 }
