@@ -24,7 +24,7 @@
 //   is the most dangerous thing this app can show, so it outranks the content.
 
 import { useEffect } from 'react';
-import { Redirect, Stack, router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -62,15 +62,46 @@ export default function ConnectedLayout() {
   const { status, stale, errorMessage } = useSession();
   const Insets = useSafeAreaInsets();
 
-  // A revoked device can never reconnect, so bounce out rather than sitting on a
-  // grid that will never update again.
+  // ONE owner for leaving. Every path that ends a session — the back button, a
+  // pairing revoked at the desk, a cold start into this route with nothing
+  // behind it — does the same thing: end the session. This effect notices and
+  // navigates. Nothing else navigates away from here.
+  //
+  // Two bugs met at this line, and the second is the one worth remembering.
+  //
+  // The workspace screen was `(connected)/index.tsx`. A route GROUP adds no path
+  // segment, so that file answered to `/` — the same path as `app/index.tsx`.
+  // `router.replace('/')` was therefore ambiguous and could land straight back
+  // on the workspace it was trying to leave, which is exactly what it did: the
+  // confirmation appeared, and nothing happened. It is now `workspace.tsx`, so
+  // `/` means one thing.
+  //
+  // And leaving used to be split between two owners — the button called
+  // `Session.disconnect()` AND `router.replace('/')`, while this layout returned
+  // `<Redirect href="/" />` as soon as the status went idle. Two navigations
+  // from one tick, with the layout tearing its own navigator down underneath
+  // both. Harmless on its own, but it made the first bug much harder to see.
+  //
+  // The navigator therefore stays mounted here even while idle — rendering null
+  // or a <Redirect> instead would unmount it and drop the very navigation this
+  // effect is dispatching. One frame of an empty grid on the way out is the
+  // price, and it is not visible.
   useEffect(() => {
-    if (status !== 'revoked') return;
-    Session.disconnect();
-    router.replace('/');
+    if (status === 'revoked') {
+      // Terminal: end it, and let the idle pass below do the navigating.
+      Session.disconnect();
+      return;
+    }
+    if (status !== 'idle') return;
+    // Pop back to the server list rather than replacing onto it. The usual way
+    // in is a push from that list, so `back()` returns to the entry already
+    // there; `replace` would leave a SECOND copy stacked under it, which the
+    // server list then draws a back button to — a button pointing at itself.
+    // `replace` is still the fallback for the case with nothing behind us, such
+    // as a cold start straight into this route.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   }, [status]);
-
-  if (status === 'idle') return <Redirect href="/" />;
 
   return (
     <View style={Styles.Shell}>
@@ -125,7 +156,7 @@ export default function ConnectedLayout() {
           animation: 'slide_from_right',
         }}
       >
-        <Stack.Screen name="index" />
+        <Stack.Screen name="workspace" />
         {/* A large title on the client screen only. It is the one screen you
             arrive at knowing which machine you asked for and wanting it
             confirmed in something bigger than a nav bar, and it collapses as

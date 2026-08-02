@@ -150,12 +150,12 @@ export default function WorkspaceScreen() {
       [
         { text: 'Cancel', style: 'cancel' },
         {
+          // Ends the session and nothing else. The connected layout watches the
+          // status and owns the navigation — doing both here is what made this
+          // button appear to do nothing (see the note in _layout.tsx).
           text: 'Disconnect',
           style: 'destructive',
-          onPress: () => {
-            Session.disconnect();
-            router.replace('/');
-          },
+          onPress: () => Session.disconnect(),
         },
       ]
     );
