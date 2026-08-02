@@ -1,49 +1,54 @@
-// One client, in full — the desktop's Client Info panel.
+// One client, in full — the desktop's Client Info modal.
 //
-// The desktop opens a read-only panel showing the status timeline, every field
-// it holds about the machine, its live vitals, and a timeline per watched
-// application, USB device and display. This is that panel, on a phone.
+// Same sections, in the same order, built from the same shapes (see ../../..
+// /src/ui/detail and /src/ui/timeline, which carry the CSS selectors each value
+// came from):
+//
+//   Status over the past hour   the client's own timeline, then one per
+//                               critical application, USB device and display
+//   Details                     every field the server holds about the machine
+//   Usage                       CPU and RAM meters
+//   Connected USB Devices
+//   Displays
+//   Network Interfaces          IPv4/IPv6, switchable
+//   Running Applications
 //
 // A screen rather than a sheet: there is more here than a sheet can hold, and
 // the operator who has navigated to it has usually already decided something is
-// wrong and wants to read.
+// wrong and wants to read. The back button returns them to the grid.
 //
-// All of it comes from `rpc` reads, which are allowed for any authenticated
-// session — no EDIT mode, no permission. So this works even on a device that may
-// not change a single thing, which is the common case during a show.
+// All of it comes from `rpc` READS, which are allowed for any authenticated
+// session — no EDIT mode, no permission. So this works fully on a device that
+// may not change a single thing, which is the common case during a show.
 //
-// The actions still come first. The reason to have a phone rather than the desk
-// is that you are AT the rack: identify, wake, run a script. Reading comes
-// second, and scrolls. Controls are hidden or disabled per capability (plan
-// §8.4): a mode-blocked control stays visible with a one-tap fix, because the
-// operator can resolve that themselves; a permission-blocked one is absent,
-// because they cannot, and a dead control is noise.
+// The desktop panel is read-only and this one is nearly so: the two actions kept
+// are the ones that only make sense with the machine in front of you, which is
+// the situation a phone is in and a desk is not.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, Stack } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   DeriveClientStatus,
   type ClientDetail,
   type HistorySample,
   type NamedHistorySeries,
+  type NetworkInterfaceView,
+  type RunningApplicationView,
+  type UsbDeviceView,
 } from '@showtrak/server-sdk';
 
-import { useCapabilities, useClient, useScripts } from '../../../src/state/hooks';
+import { BuildStatusBlocks, LiveState, type BlockState } from '../../../src/lib/timeline';
+import { useCapabilities, useClient } from '../../../src/state/hooks';
 import { Act, Session } from '../../../src/state/session';
-import {
-  Button,
-  Card,
-  EmptyState,
-  Muted,
-  ScrollScreen,
-  SectionTitle,
-} from '../../../src/ui/components';
-import { NamedTimeline, StatusTimeline } from '../../../src/ui/history';
-import { StatusDot, StatusLabel, TypeLabel } from '../../../src/ui/status';
-import { Colours, FontSize, Spacing } from '../../../src/ui/theme';
+import { EmptyState } from '../../../src/ui/components';
+import { Field, GhostCard, GhostRow, Meter, PanelHeading } from '../../../src/ui/detail';
+import { TimelineLegend, TimelineSection } from '../../../src/ui/timeline';
+import { StatusLabel, TypeLabel } from '../../../src/ui/status';
+import { Colours, FontSize, MinTouchTarget, Radius, Spacing } from '../../../src/ui/theme';
 
-/** Everything the detail reads, fetched together so the screen fills at once. */
+/** Everything the panel reads, fetched together so the screen fills at once. */
 interface Detail {
   record: ClientDetail | null;
   history: HistorySample[];
@@ -54,7 +59,7 @@ interface Detail {
 
 const EMPTY: Detail = { record: null, history: [], applications: [], usb: [], displays: [] };
 
-/** How often to re-read while the client is up. */
+/** How often to re-read while the client is up. The desktop's modal uses 4s. */
 const REFRESH_MS = 15_000;
 
 export default function ClientScreen() {
@@ -63,11 +68,11 @@ export default function ClientScreen() {
   // The live cache drives status and the action buttons, so those stay current
   // from server pushes without this screen polling for them.
   const Client = useClient(Slug);
-  const Scripts = useScripts();
   const Capabilities = useCapabilities();
 
   const [Loaded, SetLoaded] = useState<Detail>(EMPTY);
   const [Loading, SetLoading] = useState(true);
+  const [Family, SetFamily] = useState<'IPv4' | 'IPv6'>('IPv4');
 
   const Uuid = Client?.UUID;
 
@@ -116,195 +121,475 @@ export default function ClientScreen() {
     return () => clearInterval(Timer);
   }, [Client?.Online, Load]);
 
+  const Blocks = useMemo(() => BuildStatusBlocks(Loaded.history), [Loaded.history]);
+
   if (!Client) {
     return (
-      <ScrollScreen>
+      <ScrollView contentContainerStyle={Styles.Content} contentInsetAdjustmentBehavior="automatic">
         <EmptyState
           title="Not found"
           body={`No entity with the slug “${Slug}” is in this workspace any more.`}
         />
-      </ScrollScreen>
+      </ScrollView>
     );
   }
 
   const Status = DeriveClientStatus(Client);
   const Label = (Client.Nickname || '').trim() || (Client.Hostname || '').trim() || Slug;
-  // Only real ShowTrak clients run an agent, so only they can draw an identify
-  // overlay or answer a script. Offering either on a monitor would be a control
-  // that always fails.
+  // Only real ShowTrak clients run an agent, so only they carry an inventory,
+  // can draw an identify overlay, or have a NIC to wake. A monitor or dummy gets
+  // the timeline and its identity, which is all the desktop shows for one too.
   const IsRealClient = String(Client.Type) === 'client';
   const Record = Loaded.record;
+  const Ram = Client.Vitals?.Ram;
+  const RamPercent = Number(Ram?.UsagePercentage ?? 0);
 
   return (
-    <ScrollScreen>
+    <>
+      {/* Outside the scroll view: options declared inside a scrolling content
+          container do not reach the navigator, which is why this screen briefly
+          shipped with a nameless header. */}
       <Stack.Screen options={{ title: Label }} />
 
-      <Card>
-        <View style={Styles.Header}>
-          <StatusDot status={Status} />
-          <Text style={Styles.Title}>{Label}</Text>
+      <ScrollView
+        contentContainerStyle={Styles.Content}
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustsScrollIndicatorInsets
+      >
+        {/* --- Status over the past hour ---------------------------------------
+          The desktop leads with this, and so does this: a status colour says
+          what is true now, the timeline says whether it has been true all
+          evening — which is the question a flapping machine raises. */}
+        <View style={Styles.HistoryHeader}>
+          <Text style={Styles.WindowLabel}>Status over the past hour</Text>
+          <TimelineLegend />
         </View>
-        <Muted>
-          {TypeLabel[String(Client.Type)] || String(Client.Type)} · {StatusLabel[Status]}
-        </Muted>
+
+        {Loading && !Loaded.history.length ? (
+          <ActivityIndicator color={Colours.Accent} />
+        ) : (
+          <View style={Styles.Timelines}>
+            <TimelineSection
+              state={LiveState(Client)}
+              name={Label}
+              sub={Client.IP || TypeLabel[String(Client.Type)] || ''}
+              statusText={StatusLabel[Status]}
+              blocks={Blocks}
+            />
+
+            {/* One per critical application, USB device and display — the same
+              rows the desktop stacks under the client's own strip. Named
+              series only exist for things somebody marked critical, so an
+              empty list means nothing is being watched, not that nothing is
+              connected. */}
+            <SeriesTimelines series={Loaded.applications} sub="Critical Application" />
+            <SeriesTimelines series={Loaded.usb} sub="Critical USB Device" />
+            <SeriesTimelines series={Loaded.displays} sub="Critical Display" />
+          </View>
+        )}
+
+        {/* --- Actions ---------------------------------------------------------
+          Not on the desktop's panel, and deliberately: identifying a machine
+          only helps if you are standing where you can see it flash, and waking
+          one you are looking at is the other thing a phone is for. Both are
+          hidden entirely when the permission is absent, because the operator
+          cannot grant it themselves and a dead control is noise. */}
+        {IsRealClient && (Capabilities.identify || Capabilities.wol) ? (
+          <View style={Styles.Actions}>
+            {Capabilities.identify ? (
+              <ActionChip
+                icon={Client.Identifying ? 'close-circle-outline' : 'radio-outline'}
+                label={Client.Identifying ? 'Stop identifying' : 'Identify'}
+                active={!!Client.Identifying}
+                onPress={() =>
+                  Act((Controller) =>
+                    Client.Identifying ? Controller.stopIdentify(Slug) : Controller.identify(Slug)
+                  )
+                }
+              />
+            ) : null}
+            {Capabilities.wol ? (
+              <ActionChip
+                icon="power-outline"
+                label="Wake on LAN"
+                disabled={Status === 'ONLINE'}
+                onPress={() => Act((Controller) => Controller.wolClient(Slug))}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* --- Details --------------------------------------------------------- */}
+        <PanelHeading>Details</PanelHeading>
+        <GhostCard>
+          <Field label="Nickname" value={Client.Nickname || Client.Hostname} />
+          <Field label="Hostname" value={Client.Hostname} />
+          <Field label="Operating System" value={Client.OperatingSystem} />
+          <Field label="IP" value={Client.IP} />
+          <Field label={MacLabel(Record)} value={MacList(Record)} />
+          <Field label="Client ID" value={Client.UUID} />
+          <Field label="Slug" value={Client.Slug} />
+          <Field label="Client Version" value={Client.VersionLabel} />
+          <Field label="Status" value={StatusLabel[Status]} />
+          <Field label="Last Seen" value={When(Client.LastSeen)} />
+        </GhostCard>
+
         {Client.Degraded && (Client.DegradedWarnings || []).length ? (
-          <View style={Styles.Warnings}>
+          <GhostCard>
             {(Client.DegradedWarnings || []).map((Warning) => (
               <Text key={Warning} style={Styles.Warning}>
                 {Warning}
               </Text>
             ))}
-          </View>
+          </GhostCard>
         ) : null}
-      </Card>
 
-      {/* The desktop leads with this, and so does this: a status colour says
-          what is true now, the timeline says whether it has been true all
-          evening — which is the question a flapping machine raises. */}
-      <SectionTitle>Recent status</SectionTitle>
-      <Card>
-        {Loading && !Loaded.history.length ? (
-          <ActivityIndicator color={Colours.Accent} />
-        ) : (
-          <StatusTimeline samples={Loaded.history} />
-        )}
-      </Card>
+        {/* --- Usage ----------------------------------------------------------- */}
+        {Client.Vitals ? (
+          <>
+            <PanelHeading>Usage</PanelHeading>
+            <GhostCard>
+              <Meter
+                label="CPU"
+                value={`${Math.round(Client.Vitals.CPU?.UsagePercentage ?? 0)}%`}
+                percent={Client.Vitals.CPU?.UsagePercentage ?? 0}
+              />
+              <Meter
+                label="RAM"
+                // The desktop's composed label: used over total, percentage in
+                // brackets. A bare percentage does not tell you whether 80% is
+                // 3GB of headroom or 300MB.
+                value={
+                  Ram?.Used != null && Ram?.Total != null
+                    ? `${Bytes(Ram.Used)} / ${Bytes(Ram.Total)} (${RamPercent.toFixed(0)}%)`
+                    : `${RamPercent.toFixed(0)}%`
+                }
+                percent={RamPercent}
+              />
+              <Field label="Uptime" value={Client.Vitals.Uptime?.Formatted} />
+            </GhostCard>
+          </>
+        ) : null}
 
-      {IsRealClient && Capabilities.identify ? (
-        <>
-          <SectionTitle>Find this machine</SectionTitle>
-          {Client.Identifying ? (
-            <Button
-              label="Stop identifying"
-              onPress={() => Act((Controller) => Controller.stopIdentify(Slug))}
-            />
-          ) : (
-            <Button
-              label="Identify"
-              tone="primary"
-              onPress={() => Act((Controller) => Controller.identify(Slug))}
-            />
-          )}
-          <Muted>Flashes a full-screen marker on the machine’s own display.</Muted>
-        </>
-      ) : null}
+        {/* --- Inventory -------------------------------------------------------
+          Only real clients report any of it. The desktop hides these four
+          sections outright for integrated entities rather than showing four
+          empty boxes, and so does this. */}
+        {IsRealClient ? (
+          <>
+            <PanelHeading>Connected USB Devices</PanelHeading>
+            <UsbSection devices={Record?.USBDeviceList} />
 
-      {Capabilities.wol ? (
-        <>
-          <SectionTitle>Power</SectionTitle>
-          <Button
-            label="Wake on LAN"
-            disabled={Status === 'ONLINE'}
-            onPress={() => Act((Controller) => Controller.wolClient(Slug))}
-          />
-          {Status === 'ONLINE' ? <Muted>Already online.</Muted> : null}
-        </>
-      ) : null}
+            <PanelHeading>Displays</PanelHeading>
+            <DisplaySection displays={Record?.DisplayList} />
 
-      <SectionTitle>Details</SectionTitle>
-      <Card>
-        <DetailRow label="Hostname" value={Client.Hostname} />
-        <DetailRow label="IP address" value={Client.IP} />
-        <DetailRow label="MAC address" value={AsText(Record?.MacAddress)} />
-        <DetailRow label="Operating system" value={Client.OperatingSystem} />
-        <DetailRow label="Agent version" value={Client.VersionLabel} />
-        <DetailRow label="Slug" value={Slug} />
-        <DetailRow label="Client ID" value={Client.UUID} />
-        <DetailRow label="Last seen" value={When(Client.LastSeen)} />
-      </Card>
+            <PanelHeading>Network Interfaces</PanelHeading>
+            <FamilyToggle family={Family} onChange={SetFamily} />
+            <NetworkSection interfaces={Record?.NetworkInterfaces} family={Family} />
 
-      {Client.Vitals ? (
-        <>
-          <SectionTitle>Usage</SectionTitle>
-          <Card>
-            <DetailRow
-              label="CPU"
-              value={`${Math.round(Client.Vitals.CPU?.UsagePercentage ?? 0)}%`}
-            />
-            <DetailRow
-              label="Memory"
-              value={`${Number(Client.Vitals.Ram?.UsagePercentage ?? 0).toFixed(0)}% of ${Gigabytes(
-                Client.Vitals.Ram?.Total
-              )}`}
-            />
-            <DetailRow label="Uptime" value={Client.Vitals.Uptime?.Formatted} />
-          </Card>
-        </>
-      ) : null}
-
-      <SeriesSection title="Applications" series={Loaded.applications} />
-      <SeriesSection title="USB devices" series={Loaded.usb} />
-      <SeriesSection title="Displays" series={Loaded.displays} />
-
-      {IsRealClient && Capabilities.scripts && Scripts.length > 0 ? (
-        <>
-          <SectionTitle>Scripts</SectionTitle>
-          {Scripts.map((Script) => (
-            <Button
-              key={Script.ID}
-              label={Script.Name || Script.ID}
-              confirm={{
-                title: Script.Name || Script.ID,
-                message: `Run this on ${Label}?`,
-                confirmLabel: 'Run',
-              }}
-              onPress={() => Act((Controller) => Controller.runScriptOnClient(Slug, Script.ID))}
-            />
-          ))}
-        </>
-      ) : null}
-
-      {IsRealClient && !Capabilities.scripts ? (
-        <Muted>
-          Script execution is switched off for ShowTrak Remote on this server. It can be enabled
-          under ShowTrak Remote Permissions in its Settings.
-        </Muted>
-      ) : null}
-    </ScrollScreen>
-  );
-}
-
-/**
- * A group of named timelines.
- *
- * Absent rather than empty when there is nothing to show — three headings over
- * "none recorded" on every monitoring target is noise on a screen that is
- * already long.
- */
-function SeriesSection({ title, series }: { title: string; series: NamedHistorySeries[] }) {
-  if (!series.length) return null;
-  return (
-    <>
-      <SectionTitle>{title}</SectionTitle>
-      <Card>
-        {series.map((Series) => (
-          <NamedTimeline
-            key={Series.Key}
-            name={Series.Name || Series.Key}
-            samples={Series.samples}
-          />
-        ))}
-      </Card>
+            <PanelHeading>Running Applications</PanelHeading>
+            <ApplicationsSection detail={Record} />
+          </>
+        ) : null}
+      </ScrollView>
     </>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value?: string | null }) {
-  // Omitted rather than shown blank: a row reading "MAC address —" on a
-  // monitoring target that never had one is a question, not information.
-  if (!value) return null;
+// --- Sections ----------------------------------------------------------------
+
+function SeriesTimelines({ series, sub }: { series: NamedHistorySeries[]; sub: string }) {
   return (
-    <View style={Styles.Detail}>
-      <Text style={Styles.DetailLabel}>{label}</Text>
-      <Text style={Styles.DetailValue} numberOfLines={1} selectable>
-        {value}
-      </Text>
+    <>
+      {series.map((Series) => {
+        const Latest = Series.samples[Series.samples.length - 1];
+        const Present = !!Latest?.online;
+        return (
+          <TimelineSection
+            key={`${sub}:${Series.Key}`}
+            state={(Present ? 'ONLINE' : 'OFFLINE') as BlockState}
+            name={Series.Name || Series.Key}
+            sub={sub}
+            statusText={Present ? 'Connected' : 'Missing'}
+            blocks={BuildStatusBlocks(Series.samples)}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function UsbSection({ devices }: { devices?: UsbDeviceView[] }) {
+  if (!devices?.length) {
+    return (
+      <GhostRow
+        title="No USB Devices Connected"
+        subtitle="Devices that do not comply with WebUSB 1.3 cannot be displayed."
+      />
+    );
+  }
+
+  return (
+    <>
+      {devices.map((Device, Index) => {
+        const Name =
+          [Device.ManufacturerName, Device.ProductName].filter(Boolean).join(' ') ||
+          'Generic USB Device';
+        const HasSerial = !!Device.SerialNumber?.trim();
+        const Connected = Device.IsConnected !== false;
+        // A serial-less device is guarded by name and quantity instead, so its
+        // subtitle is the count. Saying "No serial number" for one that is being
+        // counted would hide the only number that matters for it.
+        const Subtitle = HasSerial
+          ? Device.SerialNumber
+          : Device.IsCriticalByName && Device.Quantity != null
+            ? `${Device.ConnectedCount ?? 0} of ${Device.Quantity} connected`
+            : 'No serial number';
+
+        return (
+          <GhostRow
+            key={`${Device.SerialNumber || Device.NameKey || Name}:${Index}`}
+            title={Name}
+            subtitle={Subtitle}
+            state={
+              !Device.IsCritical && !Device.IsCriticalByName
+                ? null
+                : !Connected
+                  ? 'Disconnected'
+                  : Device.Shortfall
+                    ? 'Short'
+                    : 'Critical'
+            }
+            tone={!Connected || Device.Shortfall ? 'bad' : 'ok'}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function DisplaySection({ displays }: { displays?: ClientDetail['DisplayList'] }) {
+  if (!displays?.length) {
+    return <GhostRow title="No Displays Detected" />;
+  }
+
+  return (
+    <>
+      {displays.map((Display, Index) => {
+        const Connected = Display.IsConnected !== false;
+        return (
+          <GhostRow
+            key={`${Display.DisplayID || Index}`}
+            title={Display.Label?.trim() || `Display ${Index + 1}`}
+            subtitle={Display.CurrentSignature || Display.DisplayID}
+            state={
+              !Display.IsCritical
+                ? null
+                : !Connected
+                  ? 'Missing'
+                  : Display.Mismatch
+                    ? 'Changed'
+                    : 'Critical'
+            }
+            tone={!Connected ? 'bad' : Display.Mismatch ? 'warn' : 'ok'}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * The IPv4/IPv6 switch, as the desktop's button group.
+ *
+ * Worth keeping rather than showing both: a machine with a dozen interfaces has
+ * three or four times as many IPv6 addresses as IPv4 ones, and mixing them turns
+ * the one address anybody is looking for into a needle.
+ */
+function FamilyToggle({
+  family,
+  onChange,
+}: {
+  family: 'IPv4' | 'IPv6';
+  onChange: (next: 'IPv4' | 'IPv6') => void;
+}) {
+  return (
+    <View style={Styles.Segmented}>
+      {(['IPv4', 'IPv6'] as const).map((Option) => (
+        <Pressable
+          key={Option}
+          accessibilityRole="button"
+          accessibilityState={{ selected: family === Option }}
+          onPress={() => onChange(Option)}
+          style={({ pressed }) => [
+            Styles.Segment,
+            family === Option && Styles.SegmentOn,
+            pressed && Styles.Pressed,
+          ]}
+        >
+          <Text style={[Styles.SegmentLabel, family === Option && Styles.SegmentLabelOn]}>
+            {Option}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
-function AsText(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null;
+function NetworkSection({
+  interfaces,
+  family,
+}: {
+  interfaces?: NetworkInterfaceView[];
+  family: 'IPv4' | 'IPv6';
+}) {
+  // `family` is a string on older Node and the number 4/6 on newer, so both
+  // forms are accepted rather than only the one this machine happens to send.
+  const Wanted = family === 'IPv4' ? ['IPv4', '4', 4] : ['IPv6', '6', 6];
+  const Rows = (interfaces || [])
+    .map((Interface) => ({
+      name: Interface.name,
+      addresses: (Interface.addresses || []).filter((Address) =>
+        Wanted.includes(Address.family as never)
+      ),
+    }))
+    .filter((Interface) => Interface.addresses.length > 0);
+
+  if (!Rows.length) {
+    return <GhostRow title={`No ${family} Addresses`} />;
+  }
+
+  return (
+    <>
+      {Rows.map((Interface) => (
+        <GhostRow
+          key={Interface.name}
+          title={Interface.name}
+          subtitle={Interface.addresses.map((Address) => Address.address).join('\n')}
+          state={Interface.addresses.some((Address) => Address.internal) ? 'Internal' : null}
+        />
+      ))}
+    </>
+  );
+}
+
+function ApplicationsSection({ detail }: { detail: ClientDetail | null }) {
+  const Applications = detail?.RunningApplications;
+  const State = Applications?.Status?.State;
+
+  // A client that cannot enumerate processes reports an EMPTY list, which is
+  // indistinguishable from "nothing is running" unless the collector's state is
+  // read too. Saying so is the difference between a panel that is wrong and one
+  // that admits it does not know.
+  if (State && State !== 'ok') {
+    return (
+      <GhostRow
+        title={State === 'permission_denied' ? 'Permission Denied' : 'Not Available'}
+        subtitle={
+          Applications?.Status?.Message ||
+          'The ShowTrak client could not enumerate running applications on this machine.'
+        }
+        state="Unavailable"
+        tone="warn"
+      />
+    );
+  }
+
+  const Items: RunningApplicationView[] = Applications?.Items || [];
+  if (!Items.length) {
+    return <GhostRow title="No Applications Reported" />;
+  }
+
+  // Critical first: they are the ones with an alert rule behind them, and on a
+  // machine running two hundred processes they are the only rows anybody scrolls
+  // this far to find.
+  const Sorted = [...Items].sort((A, B) => {
+    if (!!A.IsCritical !== !!B.IsCritical) return A.IsCritical ? -1 : 1;
+    return (A.Name || '').localeCompare(B.Name || '');
+  });
+
+  return (
+    <>
+      {Sorted.map((Item, Index) => (
+        <GhostRow
+          key={`${Item.Key || Item.Name}:${Index}`}
+          title={Item.Name}
+          subtitle={Item.Count > 1 ? `${Item.Count} processes` : null}
+          state={!Item.IsCritical ? null : Item.IsRunning === false ? 'Not Running' : 'Critical'}
+          tone={Item.IsRunning === false ? 'bad' : 'ok'}
+        />
+      ))}
+      {Applications?.Truncated ? (
+        <Text style={Styles.Note}>
+          Showing {Items.length} of {Applications.TotalCount} processes.
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** A compact action button. Chip-shaped so two sit on one line on a phone. */
+function ActionChip({
+  icon,
+  label,
+  active = false,
+  disabled = false,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onPress: () => Promise<{ ok: boolean; detail: string }>;
+}) {
+  const [Busy, SetBusy] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || Busy, busy: Busy }}
+      disabled={disabled || Busy}
+      onPress={() => {
+        SetBusy(true);
+        void onPress().finally(() => SetBusy(false));
+      }}
+      style={({ pressed }) => [
+        Styles.Chip,
+        active && Styles.ChipActive,
+        (disabled || Busy) && Styles.ChipDisabled,
+        pressed && Styles.Pressed,
+      ]}
+    >
+      {Busy ? (
+        <ActivityIndicator color={Colours.Text} size="small" />
+      ) : (
+        <Ionicons name={icon as never} size={18} color={Colours.Text} />
+      )}
+      <Text style={Styles.ChipLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// --- Formatting --------------------------------------------------------------
+
+/**
+ * Every MAC on record, not just the active one.
+ *
+ * This panel is read-only, so seeing the full Wake-on-LAN target set is the
+ * point — a machine that will not wake is usually one whose second NIC is the
+ * one on the switch.
+ */
+function MacList(detail: ClientDetail | null): string | null {
+  const List = (detail?.MacAddresses || [])
+    .map((Entry) => String(Entry?.MacAddress || '').toUpperCase())
+    .filter(Boolean);
+  if (!List.length && detail?.MacAddress) List.push(String(detail.MacAddress).toUpperCase());
+  return List.length ? List.join('\n') : null;
+}
+
+function MacLabel(detail: ClientDetail | null): string {
+  const Count = (detail?.MacAddresses || []).length;
+  return Count > 1 ? `MAC Addresses (${Count})` : 'MAC Address';
 }
 
 function When(at?: number | null): string | null {
@@ -316,44 +601,101 @@ function When(at?: number | null): string | null {
   }
 }
 
-function Gigabytes(bytes?: number): string {
+/** The desktop's FormatBytes, to the same precision. */
+function Bytes(bytes?: number): string {
   if (!bytes || !Number.isFinite(bytes)) return 'unknown';
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  const Units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let Value = bytes;
+  let Unit = 0;
+  while (Value >= 1024 && Unit < Units.length - 1) {
+    Value /= 1024;
+    Unit += 1;
+  }
+  return `${Value.toFixed(Unit === 0 ? 0 : 1)} ${Units[Unit]}`;
 }
 
 const Styles = StyleSheet.create({
-  Header: {
+  Content: {
+    padding: Spacing.Medium,
+    gap: Spacing.Small,
+    paddingBottom: Spacing.XLarge * 2,
+  },
+  // --- .monitor-history-header ----------------------------------------------
+  HistoryHeader: {
+    gap: Spacing.Small,
+    paddingBottom: Spacing.Tight,
+  },
+  WindowLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.6)',
+  },
+  Timelines: {
+    gap: Spacing.Large, // .monitor-history-timelines gap: 1rem
+  },
+  Warning: {
+    color: 'rgba(255, 149, 0, 0.98)',
+    fontSize: FontSize.Caption,
+    fontWeight: '600',
+  },
+  Note: {
+    color: Colours.TextFaint,
+    fontSize: FontSize.Caption,
+  },
+  Actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.Small,
+    paddingVertical: Spacing.Tight,
+  },
+  Chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.Small,
+    minHeight: MinTouchTarget - 8,
+    paddingHorizontal: Spacing.Large,
+    borderRadius: Radius.Large,
+    backgroundColor: Colours.SurfaceRaised,
+    borderWidth: 1,
+    borderColor: Colours.Border,
   },
-  Title: {
-    flex: 1,
+  ChipActive: {
+    borderColor: Colours.Accent,
+  },
+  ChipDisabled: {
+    opacity: 0.4,
+  },
+  ChipLabel: {
     color: Colours.Text,
-    fontSize: FontSize.Heading,
-    fontWeight: '800',
-  },
-  Warnings: {
-    gap: 2,
-  },
-  Warning: {
-    color: Colours.Warning,
-    fontSize: FontSize.Caption,
+    fontSize: FontSize.Body,
     fontWeight: '600',
   },
-  Detail: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.Medium,
+  Pressed: {
+    opacity: 0.65,
   },
-  DetailLabel: {
+  // --- .btn-group ------------------------------------------------------------
+  Segmented: {
+    flexDirection: 'row',
+    borderRadius: Radius.Medium,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colours.Border,
+  },
+  Segment: {
+    flex: 1,
+    minHeight: MinTouchTarget - 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  SegmentOn: {
+    backgroundColor: Colours.SurfaceRaised,
+  },
+  SegmentLabel: {
     color: Colours.TextMuted,
     fontSize: FontSize.Caption,
+    fontWeight: '700',
   },
-  DetailValue: {
-    flexShrink: 1,
+  SegmentLabelOn: {
     color: Colours.Text,
-    fontSize: FontSize.Caption,
-    fontWeight: '600',
   },
 });

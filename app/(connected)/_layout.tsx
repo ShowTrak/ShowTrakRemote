@@ -1,26 +1,32 @@
 // The connected shell.
 //
-// Two things live here rather than on any single tab, because they must be true
-// on every screen at once:
+// A stack, not a tab bar. The app has one screen worth of workspace and
+// everything else is something you drill into and come back from — a client, the
+// workspace controls. Tabs are for peer destinations you switch between; using
+// them for a hierarchy means the back gesture does nothing on three screens out
+// of four, and the operator learns not to trust it.
 //
-//   The mode indicator. SHOW and EDIT are not a preference — half the app's
+// Which leaves the stack doing what it is for: push a client, swipe back. The
+// root's back button leaves the server entirely, because on a phone "back from
+// the workspace" has exactly one sensible meaning.
+//
+// Two things live here rather than on any screen, because they must be true on
+// all of them:
+//
+//   The mode pill. SHOW and EDIT are not a preference — half the app's
 //   capabilities hinge on which one the server is in, and an operator who thinks
 //   they are in EDIT while the server is in SHOW will conclude the app is
-//   ignoring them. It used to be a full-width banner, which spent a strip of a
-//   phone screen on something that changes a few times a night; it is now a pill
-//   in the header, which is where iOS puts persistent status.
+//   ignoring them.
 //
-//   The stale banner. That one STAYS full-width, and the asymmetry is
+//   The stale banner. Full-width and loud, and the asymmetry against the pill is
 //   deliberate: mode is a fact about the server, but stale means everything on
 //   screen may be wrong. A status grid that is confidently, silently out of date
 //   is the most dangerous thing this app can show, so it outranks the content.
 
 import { useEffect } from 'react';
-import { Redirect, Tabs, router } from 'expo-router';
+import { Redirect, Stack, router } from 'expo-router';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useMode, useSession } from '../../src/state/hooks';
 import { Session } from '../../src/state/session';
@@ -29,13 +35,13 @@ import { Backdrop } from '../../src/ui/backdrop';
 import { Colours, Radius, Spacing } from '../../src/ui/theme';
 
 /**
- * The mode pill, shown in every tab's header.
+ * The mode pill.
  *
- * Colour-coded rather than worded alone, because the operator is reading this at
- * a glance from a distance: green means the show is running and nothing can be
- * edited, orange means the workspace is open.
+ * Colour-coded rather than worded alone, because it is read at a glance from a
+ * distance: green means the show is running and nothing can be edited, orange
+ * means the workspace is open.
  */
-function ModePill({ demo }: { demo: boolean }) {
+export function ModePill({ demo }: { demo: boolean }) {
   const Mode = useMode();
   const Live = Mode === 'SHOW';
   return (
@@ -53,7 +59,7 @@ function ModePill({ demo }: { demo: boolean }) {
 }
 
 export default function ConnectedLayout() {
-  const { status, stale, demo, errorMessage } = useSession();
+  const { status, stale, errorMessage } = useSession();
   const Insets = useSafeAreaInsets();
 
   // A revoked device can never reconnect, so bounce out rather than sitting on a
@@ -85,8 +91,17 @@ export default function ConnectedLayout() {
           />
         </>
       ) : null}
-      <Tabs
+      <Stack
         screenOptions={{
+          // Native chrome, ShowTrak workspace inside it (PLAN.md §8.8). On iOS
+          // the bar is transparent over a system blur so content scrolls under
+          // frosted glass — which is most of what makes a screen read as an iOS
+          // app rather than a styled canvas.
+          //
+          // Anything that is not itself a scroll view has to inset past that
+          // transparent bar by hand; see the workspace, which pins its tag
+          // filter as a sticky row INSIDE the scroll view for exactly this
+          // reason.
           ...Platform.select({
             ios: {
               headerTransparent: true,
@@ -99,81 +114,31 @@ export default function ConnectedLayout() {
           }),
           headerTintColor: Colours.Text,
           headerTitleStyle: { fontWeight: '700' },
-          headerRight: () => <ModePill demo={demo} />,
-          // The tab bar stays native: platform blur, platform metrics. A
-          // web-styled nav bar on a phone reads as a website in a wrapper.
-          //
-          // Transparent on iOS so the system blur behind it does the work —
-          // content scrolling under a frosted bar is a large part of what makes
-          // an app feel like it belongs on the device.
-          tabBarStyle: Platform.select({
-            ios: {
-              position: 'absolute' as const,
-              backgroundColor: 'transparent',
-              borderTopWidth: 0,
-            },
-            default: { backgroundColor: 'rgba(12, 9, 28, 0.92)', borderTopColor: Colours.Border },
-          }),
-          tabBarBackground: () =>
-            Platform.OS === 'ios' ? (
-              <BlurView
-                tint="systemChromeMaterialDark"
-                intensity={80}
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null,
-          tabBarActiveTintColor: Colours.Accent,
-          tabBarInactiveTintColor: Colours.TextMuted,
-          // Transparent so the gradient below shows through every tab.
-          sceneStyle: { backgroundColor: 'transparent' },
+          // The large title does NOT inherit headerTintColor — it takes the
+          // system label colour, which is black, which is invisible against a
+          // dark blur. Without this the detail screens render a 250pt band with
+          // no title in it.
+          headerLargeTitleStyle: { color: Colours.Text },
+          headerLargeStyle: { backgroundColor: 'transparent' },
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: 'transparent' },
+          animation: 'slide_from_right',
         }}
       >
-        {/* Ionicons because it ships both an iOS-flavoured and a filled variant
-            of every glyph, so the same names give SF-Symbol-ish shapes on iOS
-            and Material-ish weight on Android without a per-platform table. */}
-        <Tabs.Screen
-          name="clients"
-          options={{
-            title: 'Clients',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons name={focused ? 'grid' : 'grid-outline'} size={size} color={color} />
-            ),
-          }}
+        <Stack.Screen name="index" />
+        {/* A large title on the client screen only. It is the one screen you
+            arrive at knowing which machine you asked for and wanting it
+            confirmed in something bigger than a nav bar, and it collapses as
+            soon as you scroll into the fields. The workspace keeps its compact
+            bar because a grid needs the height, and settings because its own
+            first section already says which server it is. */}
+        <Stack.Screen
+          name="client/[slug]"
+          options={{ title: 'Client', headerLargeTitle: Platform.OS === 'ios' }}
         />
-        <Tabs.Screen
-          name="groups"
-          options={{
-            title: 'Groups',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons name={focused ? 'layers' : 'layers-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="scripts"
-          options={{
-            title: 'Scripts',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons
-                name={focused ? 'terminal' : 'terminal-outline'}
-                size={size}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="show"
-          options={{
-            title: 'Show',
-            tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons name={focused ? 'options' : 'options-outline'} size={size} color={color} />
-            ),
-          }}
-        />
-        {/* Detail screens are routed to, not tabbed to. */}
-        <Tabs.Screen name="client/[slug]" options={{ href: null, title: 'Client' }} />
-      </Tabs>
+        <Stack.Screen name="settings" options={{ title: 'Workspace' }} />
+        <Stack.Screen name="groups" options={{ title: 'Groups' }} />
+      </Stack>
     </View>
   );
 }
@@ -185,8 +150,8 @@ const Styles = StyleSheet.create({
   },
   PillRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.Tight + 2,
-    paddingRight: Spacing.Medium,
   },
   Pill: {
     borderRadius: Radius.Large,

@@ -85,7 +85,7 @@ export default function PairScreen() {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await SaveDeviceToken(Identity, Result.deviceToken);
     Session.connect({ identity: Identity, name: Name, host: Host, port: Port }, Result.deviceToken);
-    router.replace('/(connected)/clients');
+    router.replace('/(connected)');
   };
 
   const Press = (Digit: string) => {

@@ -78,7 +78,7 @@ export default function DiscoverScreen() {
         { identity: server.identity, name: server.name, host: server.host, port: server.port },
         Token
       );
-      router.push('/(connected)/clients');
+      router.push('/(connected)');
       return;
     }
     router.push({
@@ -210,7 +210,7 @@ function DemoUnlock() {
           label="Open demo workspace"
           onPress={() => {
             Session.startDemo();
-            router.push('/(connected)/clients');
+            router.push('/(connected)');
           }}
         />
         <Text style={Styles.Version}>Demo mode · no server, canned data</Text>

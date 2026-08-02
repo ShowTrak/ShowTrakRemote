@@ -104,11 +104,18 @@ function VitalBar({ label, percent }: { label: string; percent: number }) {
 export function StatusTile({
   client,
   status,
+  selected = false,
+  showSelection = false,
   onPress,
+  onLongPress,
 }: {
   client: ClientView;
   status: ClientStatus;
+  selected?: boolean;
+  /** Whether the workspace is in selection mode at all. */
+  showSelection?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
 }) {
   const Label =
     (client.Nickname || '').trim() || (client.Hostname || '').trim() || client.Slug || '';
@@ -129,16 +136,28 @@ export function StatusTile({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={showSelection ? 'checkbox' : 'button'}
       accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
+      accessibilityState={showSelection ? { checked: selected } : undefined}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [
         Styles.Tile,
         { backgroundColor: STATUS_COLOURS[status] },
         client.Identifying && Styles.TileIdentifying,
+        selected && Styles.TileSelected,
         pressed && Styles.TilePressed,
       ]}
     >
+      {/* The desktop marks a selected tile with a border. A phone needs more
+          than that — a thumb covers the tile it is choosing — so a tick sits in
+          the corner as well, and only while selecting. */}
+      {showSelection ? (
+        <View style={[Styles.Tick, selected && Styles.TickOn]}>
+          {selected ? <Text style={Styles.TickMark}>✓</Text> : null}
+        </View>
+      ) : null}
+
       <Text style={Styles.TopLine} numberOfLines={1}>
         {TopLine}
       </Text>
@@ -191,11 +210,17 @@ export function StatusTile({
 export function CompactStatusRow({
   client,
   status,
+  selected = false,
+  showSelection = false,
   onPress,
+  onLongPress,
 }: {
   client: ClientView;
   status: ClientStatus;
+  selected?: boolean;
+  showSelection?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
 }) {
   const Label =
     (client.Nickname || '').trim() || (client.Hostname || '').trim() || client.Slug || '';
@@ -203,18 +228,30 @@ export function CompactStatusRow({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={showSelection ? 'checkbox' : 'button'}
       accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
+      accessibilityState={showSelection ? { checked: selected } : undefined}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [
         Styles.Row,
         { backgroundColor: STATUS_COLOURS[status] },
         client.Identifying && Styles.TileIdentifying,
+        selected && Styles.TileSelected,
         pressed && Styles.TilePressed,
       ]}
     >
       <View style={Styles.RowLeft}>
-        <StatusDot status={status} />
+        {/* The dot gives way to the tick while selecting: on a compact row the
+            status is already carried by the fill colour, and two circles side by
+            side would be two things to interpret at a glance instead of one. */}
+        {showSelection ? (
+          <View style={[Styles.Tick, Styles.TickInline, selected && Styles.TickOn]}>
+            {selected ? <Text style={Styles.TickMark}>✓</Text> : null}
+          </View>
+        ) : (
+          <StatusDot status={status} />
+        )}
         <Text style={Styles.RowName} numberOfLines={1}>
           {Label}
         </Text>
@@ -291,8 +328,44 @@ const Styles = StyleSheet.create({
     borderColor: Colours.Accent,
     borderWidth: 2,
   },
+  // The desktop's `.SELECTED` tile: a bright border, on top of whatever status
+  // colour the fill is already carrying.
+  TileSelected: {
+    borderColor: Colours.Text,
+    borderWidth: 2,
+  },
   TilePressed: {
     opacity: 0.72,
+  },
+  Tick: {
+    position: 'absolute',
+    top: Spacing.Small,
+    right: Spacing.Small,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: Colours.Text,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // On a compact row the tick takes the status dot's place in the flow rather
+  // than floating over content there is no room to float over.
+  TickInline: {
+    position: 'relative',
+    top: 0,
+    right: 0,
+  },
+  TickOn: {
+    backgroundColor: Colours.Accent,
+    borderColor: Colours.Accent,
+  },
+  TickMark: {
+    color: Colours.AccentText,
+    fontSize: 12,
+    fontWeight: '900',
+    lineHeight: 14,
   },
   TopLine: {
     color: Colours.TextMuted,

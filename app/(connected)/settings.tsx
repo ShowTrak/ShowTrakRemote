@@ -1,22 +1,34 @@
-// Show controls — the things that affect the whole workspace.
+// Workspace controls — the things that affect everyone, not one machine.
+//
+// Pushed from the workspace rather than given a tab, because that is what it is:
+// somewhere you go, change something, and come back from. Mode, alerts, wake
+// everything, save the show, and the group list.
 //
 // On iOS this is a real SwiftUI `Form`: grouped inset sections, a system Toggle,
-// a segmented Picker, destructive-role buttons. Not a stack of custom views
-// styled to resemble one. A settings-shaped screen is exactly where an operator
-// expects platform furniture, and hand-rolling it is where an app starts to feel
-// like a website in a wrapper (PLAN.md §8.8 — native chrome, ShowTrak workspace).
+// a segmented Picker. Not a stack of custom views styled to resemble one. A
+// settings-shaped screen is exactly where an operator expects platform
+// furniture, and hand-rolling it is where an app starts to feel like a website
+// in a wrapper (PLAN.md §8.8 — native chrome, ShowTrak workspace).
 //
 // Android falls back to the shared components. Jetpack Compose equivalents exist
 // in @expo/ui, but they are a different API with different affordances, and
 // pretending one implementation covers both is how a screen ends up feeling
 // wrong on both.
 //
-// Everything here changes something for everyone including whoever is at the
-// desk, so everything confirms first and says who else is affected.
+// One trap worth naming, because it cost an evening: a Section's `title` is a
+// string but its `footer` is a ReactNode, and the two look interchangeable.
+// Passing a bare string as `footer` reaches the React Native renderer and aborts
+// the app with "Text strings must be rendered within a <Text> component" the
+// moment the screen opens — so it has to be a SwiftUI Text, as below.
 //
-// Server shutdown is deliberately absent. ControlService exposes it and the SDK
-// wraps it, but closing the show server from a phone in a pocket is a footgun
-// with no matching use case — if it needs shutting down, someone is at it.
+// Everything here changes something for whoever is at the desk as well, so
+// everything confirms first and says who else is affected.
+//
+// Disconnecting is NOT here — it is the workspace's back button, because on a
+// phone that is what back from the workspace means. Server shutdown is
+// deliberately absent too: the control API exposes it and the SDK wraps it, but
+// closing the show server from a phone in a pocket is a footgun with no matching
+// use case — if it needs shutting down, someone is at it.
 
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -33,14 +45,14 @@ import {
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
 import { useAlertsEnabled, useMode, useSession } from '../../src/state/hooks';
-import { Act, Session } from '../../src/state/session';
+import { Act } from '../../src/state/session';
 import { Button, Card, Muted, ScrollScreen, SectionTitle } from '../../src/ui/components';
 import { Colours, FontSize, Spacing } from '../../src/ui/theme';
 
 const USE_SWIFT_UI = Platform.OS === 'ios';
 
-export default function ShowScreen() {
-  return USE_SWIFT_UI ? <NativeShowScreen /> : <FallbackShowScreen />;
+export default function SettingsScreen() {
+  return USE_SWIFT_UI ? <NativeSettingsScreen /> : <FallbackSettingsScreen />;
 }
 
 /** Ask before anything that changes the workspace for everyone. */
@@ -53,7 +65,7 @@ function Confirm(title: string, message: string, confirmLabel: string, run: () =
 
 // --- iOS ---------------------------------------------------------------------
 
-function NativeShowScreen() {
+function NativeSettingsScreen() {
   const Mode = useMode();
   const AlertsEnabled = useAlertsEnabled();
   const { server, demo, stale } = useSession();
@@ -82,9 +94,11 @@ function NativeShowScreen() {
         <Section
           title="Mode"
           footer={
-            Mode === 'SHOW'
-              ? 'Nothing can be edited while in Show mode. This is the safe state during a performance.'
-              : 'The workspace can be edited. Switch back to Show mode before the performance.'
+            <NativeText>
+              {Mode === 'SHOW'
+                ? 'Nothing can be edited while in Show mode. This is the safe state during a performance.'
+                : 'The workspace can be edited. Switch back to Show mode before the performance.'}
+            </NativeText>
           }
         >
           {/* A segmented Picker rather than a button that toggles: the two modes
@@ -111,7 +125,12 @@ function NativeShowScreen() {
 
         <Section
           title="Alerts"
-          footer="When off, alert rules still evaluate but their actions (sounds, emails, OSC) do not fire."
+          footer={
+            <NativeText>
+              When off, alert rules still evaluate but their actions (sounds, emails, OSC) do not
+              fire.
+            </NativeText>
+          }
         >
           <Toggle
             label="Alert actions"
@@ -158,22 +177,11 @@ function NativeShowScreen() {
           />
         </Section>
 
-        <Section title="Session">
+        <Section title="Organisation">
           <NativeButton
-            role="destructive"
-            systemImage="xmark.circle"
-            label="Disconnect"
-            onPress={() =>
-              Confirm(
-                'Disconnect?',
-                'This device stays paired — you can reconnect from the server list without the PIN.',
-                'Disconnect',
-                () => {
-                  Session.disconnect();
-                  router.replace('/');
-                }
-              )
-            }
+            systemImage="square.stack.3d.up"
+            label="Groups and tags"
+            onPress={() => router.push('/(connected)/groups')}
           />
         </Section>
       </Form>
@@ -183,7 +191,7 @@ function NativeShowScreen() {
 
 // --- Android -----------------------------------------------------------------
 
-function FallbackShowScreen() {
+function FallbackSettingsScreen() {
   const Mode = useMode();
   const AlertsEnabled = useAlertsEnabled();
   const { server, demo, stale } = useSession();
@@ -268,22 +276,9 @@ function FallbackShowScreen() {
         />
       </Card>
 
-      <SectionTitle>Session</SectionTitle>
+      <SectionTitle>Organisation</SectionTitle>
       <View style={Styles.Actions}>
-        <Button
-          label="Disconnect"
-          tone="danger"
-          confirm={{
-            title: 'Disconnect?',
-            message:
-              'This device stays paired — you can reconnect from the server list without the PIN.',
-            confirmLabel: 'Disconnect',
-          }}
-          onPress={() => {
-            Session.disconnect();
-            router.replace('/');
-          }}
-        />
+        <Button label="Groups and tags" onPress={() => router.push('/(connected)/groups')} />
       </View>
     </ScrollScreen>
   );

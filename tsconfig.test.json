@@ -14,5 +14,10 @@
     "outDir": "dist-test",
     "rootDir": "src/lib"
   },
-  "include": ["src/lib/wording.ts", "src/lib/sections.ts"]
+  "include": [
+    "src/lib/wording.ts",
+    "src/lib/sections.ts",
+    "src/lib/timeline.ts",
+    "src/lib/selection.ts"
+  ]
 }

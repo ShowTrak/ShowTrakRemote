@@ -642,22 +642,35 @@ app/
     pair.tsx            PIN keypad, or straight through when pinRequired = false
     scan.tsx            QR pairing
   (connected)/
-    _layout.tsx         tab bar; holds the SDK client + capabilities in context
-    clients.tsx         status grid — the main screen
-    client/[slug]/
-      index.tsx         status, identify, wake, run script, trigger event
-      detail.tsx        telemetry, USB / application / display history
-      edit.tsx          nickname, group, MACs, critical entities  (edit mode)
-    groups.tsx          groups + tags, roll-up status, group-level actions
-    groups/[id].tsx     create / rename / reorder / delete            (edit mode)
-    monitoring.tsx      targets, dummies, FreeKiosk terminals
-    monitoring/[id].tsx create / edit / delete, run check now         (edit mode)
-    alerts.tsx          rules list, enable / disable
-    alerts/[id].tsx     create / edit / delete                        (edit mode)
-    scripts.tsx         script catalogue → scope picker → run
-    show.tsx            mode toggle, alerts, save show
+    _layout.tsx         stack; mode pill and stale banner
+    index.tsx           status grid + tag filter + selection — the main screen
+    client/[slug].tsx   the desktop's Client Info panel
+    settings.tsx        mode toggle, alerts, wake all, save show
+    groups.tsx          groups + tags, roll-up status                 (edit mode)
+    monitoring.tsx      targets, dummies, FreeKiosk terminals             — TODO
+    alerts.tsx          rules list, enable / disable                      — TODO
   _layout.tsx           root; connection lifecycle, AppState handling
 ```
+
+**A stack, not a tab bar** (revised 2026-08-02). The first cut gave Clients,
+Groups, Scripts and Show a tab each. Three of those turned out not to be
+destinations at all:
+
+- _Scripts_ was a screen for picking a script and then choosing what to run it
+  on — the desktop's flow inverted. On the desk you select the machines and then
+  pick the verb, which is faster (one gesture covers six machines) and safer (you
+  are looking at what you are about to act on when you commit). The app now does
+  the same: long-press to start selecting, then **Actions**.
+- _Groups_ was already on the workspace, as the sections the grid is built from.
+  A second screen listing the same groups was a duplicate view of one model.
+  Group management moved behind Settings, where it is used once a season.
+- _Show_ was workspace controls, which is a settings screen — somewhere you go
+  and come back from, not a peer of the workspace.
+
+That leaves one destination, so there is nothing for a tab bar to switch between,
+and everything else is a push with a native back. Disconnecting is the
+workspace's own back button, because on a phone that is what back from the root
+means.
 
 Visual parity comes free: use `getClientStatusColour()` / `StatusRgb()` and
 `COLOUR_PALETTE` from the SDK so tiles and script colours match the desktop
@@ -790,10 +803,26 @@ The specific wins taken:
 
 | Surface | Native thing used |
 | --- | --- |
-| Headers | `headerLargeTitle` + `headerBlurEffect` — large titles that collapse on scroll, content sliding under frosted chrome |
-| Tab bar | Transparent over a `BlurView`, so the workspace scrolls under it |
-| Show screen | A real SwiftUI `Form` with `Section`, system `Toggle`, segmented `Picker`, and a `destructive`-role button |
+| Headers | `headerLargeTitle` + `headerBlurEffect` — large titles that collapse on scroll, content sliding under frosted chrome. The workspace opts out of the large title: a grid needs the height |
+| Navigation | A native stack, with the platform's own back gesture and transition |
+| Settings screen | A real SwiftUI `Form` with `Section`, system `Toggle` and segmented `Picker` |
 | Confirmations | The system alert, as before |
+
+**The transparent-header trap.** `headerTransparent` means content starts at
+y = 0, under the status bar. A `ScrollView` fixes itself with
+`contentInsetAdjustmentBehavior="automatic"`, but ONLY when it is the scroll view
+the navigator can see — anything laid out beside or above it gets no inset and
+renders under the clock. The workspace's tag filter hit exactly this. It is now a
+`stickyHeaderIndices` row inside the scroll view, which insets correctly and
+pins where it is wanted anyway; the fix and the feature are the same change.
+
+**The Client Info panel is a deliberate copy.** Every value in `src/ui/detail.tsx`
+and `src/ui/timeline.tsx` is lifted from ShowTrakServer's stylesheet and carries
+the selector it came from (`.status-timeline`, `.monitor-status-card`,
+`.bg-ghost`, `.progress`). The timeline buckets a fixed hour into sixty blocks
+using the desktop's own arithmetic, so a block sits at the same position on both
+screens. Anything less than that is not parity — it is a phone-flavoured
+interpretation the operator has to translate.
 
 Android keeps the shared components. Jetpack Compose equivalents exist in the
 same package, but they are a different API with different affordances, and one
