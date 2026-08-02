@@ -144,21 +144,20 @@ export default function WorkspaceScreen() {
   }, []);
 
   const Disconnect = useCallback(() => {
-    Alert.alert(
-      'Disconnect?',
-      'This device stays paired — you can reconnect from the server list without the PIN.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          // Ends the session and nothing else. The connected layout watches the
-          // status and owns the navigation — doing both here is what made this
-          // button appear to do nothing (see the note in _layout.tsx).
-          text: 'Disconnect',
-          style: 'destructive',
-          onPress: () => Session.disconnect(),
-        },
-      ]
-    );
+    // Title only, no body. Disconnecting is reversible in two taps and the
+    // device stays paired, so there is nothing the operator needs told — a
+    // paragraph explaining that just makes them read before they can act.
+    Alert.alert('Are you sure you want to disconnect?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        // Ends the session and nothing else. The connected layout watches the
+        // status and owns the navigation — doing both here is what made this
+        // button appear to do nothing (see the note in _layout.tsx).
+        text: 'Disconnect',
+        style: 'destructive',
+        onPress: () => Session.disconnect(),
+      },
+    ]);
   }, []);
 
   // Android's hardware back has to mean something here, and it means two
