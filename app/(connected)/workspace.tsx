@@ -631,13 +631,22 @@ const Styles = StyleSheet.create({
   HeaderRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.Medium,
+    // No gap: each button carries its own horizontal padding, which spaces them
+    // from each other AND from the capsule around the pair. A gap here would
+    // only do the first of those.
+    gap: 0,
   },
+  // iOS 26 draws a glass capsule around whatever a custom headerLeft/headerRight
+  // renders, and it hugs the content exactly. Without padding of our own the
+  // capsule sits about 5pt from the icons — close enough to read as a clipping
+  // bug rather than a button. The capsule's OUTER margin is the nav bar's and is
+  // already correct, so this grows inward and only adds breathing room.
   HeaderButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
     minHeight: 32,
+    paddingHorizontal: Spacing.Small,
   },
   HeaderButtonText: {
     color: Colours.Text,
