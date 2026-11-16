@@ -14,9 +14,13 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 import type {
+  AlertRuleView,
   Capabilities,
   ClientView,
   GroupView,
+  MonitoringActionFavouriteView,
+  PendingAdoptionView,
+  PublicSetting,
   ScriptExecutionView,
   ScriptView,
   TagView,
@@ -44,6 +48,12 @@ const ReadTags = CreateRevisionCache<TagView[]>(() => Read.tags());
 const ReadScripts = CreateRevisionCache<ScriptView[]>(() => Read.scripts());
 const ReadCapabilities = CreateRevisionCache<Capabilities>(() => Read.capabilities());
 const ReadExecutions = CreateRevisionCache<ScriptExecutionView[]>(() => Read.scriptExecutions());
+const ReadPending = CreateRevisionCache<PendingAdoptionView[]>(() => Read.pendingAdoption());
+const ReadFavourites = CreateRevisionCache<MonitoringActionFavouriteView[]>(() =>
+  Read.monitoringFavourites()
+);
+const ReadAlertRules = CreateRevisionCache<AlertRuleView[]>(() => Read.alertRules());
+const ReadSettings = CreateRevisionCache<PublicSetting[]>(() => Read.publicSettings());
 
 export function useSession(): SessionSnapshot {
   return useSyncExternalStore(Session.subscribe, Session.getSnapshot, Session.getSnapshot);
@@ -99,4 +109,29 @@ export function useAlertsEnabled(): boolean {
  */
 export function useCapabilities(): Capabilities {
   return useSyncExternalStore(Session.subscribe, ReadCapabilities, ReadCapabilities);
+}
+
+/**
+ * Devices on the network waiting to be adopted, as the server last pushed them.
+ *
+ * The server sends the list whatever the mode, but adopting needs Edit mode, so
+ * the screens that show it check the mode and capabilities themselves.
+ */
+export function usePendingAdoption(): PendingAdoptionView[] {
+  return useSyncExternalStore(Session.subscribe, ReadPending, ReadPending);
+}
+
+/** Starred monitoring actions, as the desk's selection bar offers them. */
+export function useMonitoringFavourites(): MonitoringActionFavouriteView[] {
+  return useSyncExternalStore(Session.subscribe, ReadFavourites, ReadFavourites);
+}
+
+/** Alert rules, pushed on every change. */
+export function useAlertRules(): AlertRuleView[] {
+  return useSyncExternalStore(Session.subscribe, ReadAlertRules, ReadAlertRules);
+}
+
+/** The server's display settings that are safe to share with a device. */
+export function usePublicSettings(): PublicSetting[] {
+  return useSyncExternalStore(Session.subscribe, ReadSettings, ReadSettings);
 }

@@ -85,11 +85,15 @@ expected path on any of the above.
 app/                    expo-router screens
   index.tsx             discovery, history, manual entry, demo
   pair.tsx              PIN keypad and every pairing failure state
-  (connected)/          the tabs available once a session is live
+  (connected)/          once a session is live
+    (tabs)/             Home, Clients and Show
+    client/[slug].tsx   one client in full
+    groups.tsx          groups and tags
 src/
   lib/                  discovery, stored history, demo controller, wording
   state/                session lifecycle and the React bindings
-  ui/                   theme, shared components, status tiles
+  ui/                   theme (the ShowTrak Portal app's, light and dark),
+                        shared components, status rows and tiles
 ```
 
 State deliberately lives in the SDK rather than a store: it already caches every

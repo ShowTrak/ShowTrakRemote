@@ -112,3 +112,125 @@ export function LiveState(entity: {
   if (!entity.Online) return 'OFFLINE';
   return entity.Degraded ? 'DEGRADED' : 'ONLINE';
 }
+
+/**
+ * A monitoring target's overall timeline, from its checks' blocks, minute by
+ * minute. Minutes no check recorded stay grey; all down reads down; any trouble
+ * reads degraded; otherwise up — the desk's own merge.
+ */
+export function MergeBlocks(
+  lists: readonly StatusBlock[][],
+  now: number = Date.now()
+): StatusBlock[] {
+  const Base = BuildStatusBlocks([], now);
+  return Base.map((Block, Index) => {
+    const States = lists
+      .map((List) => List[Index])
+      .filter((Entry) => Entry && Entry.state !== 'IDLE');
+    if (!States.length) return Block;
+    const Count = States.reduce((Sum, Entry) => Sum + (Entry?.count || 0), 0);
+    const All = States.map((Entry) => Entry?.state);
+    const State: BlockState = All.every((Value) => Value === 'OFFLINE')
+      ? 'OFFLINE'
+      : All.some((Value) => Value === 'OFFLINE' || Value === 'DEGRADED')
+        ? 'DEGRADED'
+        : 'ONLINE';
+    return { ...Block, state: State, count: Count };
+  });
+}
+
+/** A reading sample: `ok` false is a gap, `breach` an alarm at that moment. */
+export interface MetricSample {
+  ts: number;
+  ok: boolean;
+  n: number | null;
+  breach: boolean;
+}
+
+/**
+ * A metric store compresses flat runs, so an unchanged reading leaves empty
+ * minutes behind it. Repeat the last sample into each empty minute (at the
+ * minute's midpoint) so a steady reading draws as steady rather than as gaps.
+ */
+export function ExpandMetricSamples<T extends MetricSample>(
+  samples: readonly T[],
+  now: number = Date.now()
+): T[] {
+  const WindowStart = now - HISTORY_WINDOW_MS;
+  const BlockMs = HISTORY_WINDOW_MS / HISTORY_BLOCK_COUNT;
+  const Sorted = [...samples].sort((A, B) => A.ts - B.ts);
+  const Out: T[] = [];
+  let Last: T | undefined = [...Sorted].reverse().find((Sample) => Sample.ts < WindowStart);
+  let Cursor = 0;
+  for (let Index = 0; Index < HISTORY_BLOCK_COUNT; Index += 1) {
+    const Start = WindowStart + Index * BlockMs;
+    const End = Start + BlockMs;
+    let Found = false;
+    while (Cursor < Sorted.length && (Sorted[Cursor] as T).ts < End) {
+      const Sample = Sorted[Cursor] as T;
+      if (Sample.ts >= Start) {
+        Out.push(Sample);
+        Found = true;
+      }
+      Last = Sample;
+      Cursor += 1;
+    }
+    if (!Found && Last && Start < now) Out.push({ ...Last, ts: Start + BlockMs / 2 });
+  }
+  return Out;
+}
+
+/** Reading samples as status samples: a gap is offline, a breach degraded. */
+export function MetricSamplesAsStatus(samples: readonly MetricSample[]): TimelineSample[] {
+  return samples.map((Sample) => ({
+    ts: Sample.ts,
+    online: Sample.ok,
+    degraded: Sample.ok && Sample.breach,
+  }));
+}
+
+/** One minute of a reading chart. `avg` null means nothing was read that minute. */
+export interface MetricBucket {
+  start: number;
+  avg: number | null;
+  min: number | null;
+  max: number | null;
+  count: number;
+  breach: boolean;
+}
+
+/** Sixty one-minute buckets of a reading: average, range and whether it breached. */
+export function BuildMetricBuckets(
+  samples: readonly MetricSample[],
+  now: number = Date.now()
+): MetricBucket[] {
+  const WindowStart = now - HISTORY_WINDOW_MS;
+  const BlockMs = HISTORY_WINDOW_MS / HISTORY_BLOCK_COUNT;
+  const Buckets: Array<MetricBucket & { sum: number }> = [];
+  for (let Index = 0; Index < HISTORY_BLOCK_COUNT; Index += 1) {
+    Buckets.push({
+      start: WindowStart + Index * BlockMs,
+      avg: null,
+      min: null,
+      max: null,
+      count: 0,
+      breach: false,
+      sum: 0,
+    });
+  }
+  for (const Sample of samples) {
+    if (!Sample.ok || Sample.n == null || !Number.isFinite(Sample.n)) continue;
+    if (Sample.ts < WindowStart || Sample.ts >= now) continue;
+    const Bucket = Buckets[Math.floor((Sample.ts - WindowStart) / BlockMs)];
+    if (!Bucket) continue;
+    Bucket.count += 1;
+    Bucket.sum += Sample.n;
+    Bucket.min = Bucket.min == null ? Sample.n : Math.min(Bucket.min, Sample.n);
+    Bucket.max = Bucket.max == null ? Sample.n : Math.max(Bucket.max, Sample.n);
+    if (Sample.breach) Bucket.breach = true;
+  }
+  return Buckets.map(({ sum, ...Bucket }) => ({
+    ...Bucket,
+    avg: Bucket.count ? sum / Bucket.count : null,
+  }));
+}

@@ -19,7 +19,14 @@
 //
 // Pure and free of React, so the whole matrix can be tested directly.
 
-import type { Capabilities, ClientView, ScriptView } from '@showtrak/server-sdk';
+import {
+  ResolveScriptTargets,
+  ScriptConfirmation,
+  type Capabilities,
+  type ClientView,
+  type ScriptView,
+  type TagView,
+} from '@showtrak/server-sdk';
 
 /** Toggle one entity in a selection, returning a new set. */
 export function ToggleSelected(selected: ReadonlySet<string>, uuid: string): Set<string> {
@@ -92,18 +99,37 @@ export type ActionKind =
   | { type: 'identify'; targets: string[] }
   | { type: 'stopIdentify'; targets: string[] }
   | { type: 'wol'; targets: string[] }
+  // The other entity kinds' verbs; see ./bulk-actions. Addressed by the ids
+  // their rpc channels take rather than by slug.
+  | { type: 'integratedEvent'; eventId: string; uuids: string[] }
+  | {
+      type: 'monitorAction';
+      method: string;
+      actionId: string;
+      params: Record<string, unknown>;
+      targetIds: number[];
+    }
+  | { type: 'runChecks'; targetIds: number[] }
+  | { type: 'resetDummy'; uuids: string[] }
+  | { type: 'kioskPoll'; uuids: string[] }
+  | { type: 'kioskCommand'; commandId: string; uuids: string[] }
   | { type: 'selectAll' }
   | { type: 'clear' };
 
 export interface Action {
   key: string;
   label: string;
-  /** Ionicons name. The desktop uses Bootstrap Icons; these are the analogues. */
+  /** MaterialCommunityIcons name. The desktop uses Bootstrap Icons; these are the analogues. */
   icon: string;
   /** Tint, matching the colour the desktop's context menu gives the same verb. */
   colour: string;
   /** Ask first. Broad or destructive verbs, and any script that asks on the desk. */
   confirm?: string;
+  /**
+   * The desk's Critical confirmation: the question names every target and the
+   * button reads as destructive, so it is never confirmed on reflex.
+   */
+  critical?: boolean;
   kind: ActionKind;
 }
 
@@ -141,43 +167,59 @@ function Plural(count: number): string {
  * wherever it is run from — the operator should not have to work out whether
  * "Restart Client" from one screen is the same thing as from the other.
  *
- * Offered for every script in the catalogue rather than filtered by OS: the
- * server owns script targeting (OS support, whitelists, tag restrictions) and
- * does not publish those rules over the control API, so filtering here would
- * mean guessing at them. It refuses what it should refuse, and the button
- * reports what it said.
+ * Targeted exactly as the desk's context menu targets them, through the SDK's
+ * copy of its rules: a script is offered when it is enabled, supports the OS of
+ * ANY selected client and its whitelist admits that client, and it runs on that
+ * admitted subset only. A script nothing in the selection can run is not
+ * offered at all. `tags` expands a tag-based whitelist.
  *
  * Named per target when there is exactly one, because "Run Restart Client on
  * FOH-PC-01?" is a question an operator can answer at a glance and "on 1 client"
- * is one they have to go back and check.
+ * is one they have to go back and check. A Critical script names every target,
+ * as the desk's red confirmation does.
  */
 export function BuildScriptActions({
   clients,
   scripts,
+  tags,
   capabilities,
 }: {
   clients: readonly ClientView[];
   scripts: readonly ScriptView[];
+  tags: readonly TagView[];
   capabilities: Capabilities;
 }): Action[] {
   if (!capabilities.scripts || clients.length === 0) return [];
 
-  const Targets = clients.map(Target);
-  const Where =
-    clients.length === 1
-      ? (((clients[0]?.Nickname || '').trim() ||
-          (clients[0]?.Hostname || '').trim() ||
-          Targets[0]) as string)
-      : Plural(clients.length);
+  const Actions: Action[] = [];
+  for (const Script of scripts) {
+    const Admitted = ResolveScriptTargets(Script, clients, tags);
+    if (!Admitted.length) continue;
+    const Name = Script.Name || Script.ID;
+    const Level = ScriptConfirmation(Script);
+    const Where =
+      Admitted.length === 1 ? Label(Admitted[0] as ClientView) : Plural(Admitted.length);
+    Actions.push({
+      key: `script:${Script.ID}`,
+      label: Name,
+      icon: 'console',
+      colour: ScriptColour(Script.Colour),
+      confirm:
+        Level === 'Critical' && Admitted.length > 1
+          ? `Run “${Name}” on ${Where}?\n\n${Admitted.map(Label).join('\n')}`
+          : Level !== 'None'
+            ? `Run “${Name}” on ${Where}?`
+            : undefined,
+      ...(Level === 'Critical' ? { critical: true } : {}),
+      kind: { type: 'script', scriptId: Script.ID, targets: Admitted.map(Target) },
+    });
+  }
+  return Actions;
+}
 
-  return scripts.map((Script) => ({
-    key: `script:${Script.ID}`,
-    label: Script.Name || Script.ID,
-    icon: 'terminal-outline',
-    colour: ScriptColour(Script.Colour),
-    confirm: Script.Confirmation ? `Run “${Script.Name || Script.ID}” on ${Where}?` : undefined,
-    kind: { type: 'script', scriptId: Script.ID, targets: Targets },
-  }));
+/** What an operator calls a client: its nickname, then hostname, then slug. */
+function Label(client: ClientView): string {
+  return (client.Nickname || '').trim() || (client.Hostname || '').trim() || Target(client);
 }
 
 /**
@@ -190,19 +232,29 @@ export function BuildScriptActions({
 export function BuildActions({
   summary,
   scripts,
+  tags,
   capabilities,
   hasSelection,
   allSelected,
+  bulk = [],
 }: {
   summary: SelectionSummary;
   scripts: readonly ScriptView[];
+  tags: readonly TagView[];
   capabilities: Capabilities;
   hasSelection: boolean;
   /** Whether every selectable entity is already in the selection. */
   allSelected: boolean;
+  /** The other entity kinds' verbs, from BuildBulkActions. Placed before the selection rows. */
+  bulk?: readonly Action[];
 }): Action[] {
   const Clients = summary.clients;
-  const Actions: Action[] = BuildScriptActions({ clients: Clients, scripts, capabilities });
+  const Actions: Action[] = BuildScriptActions({
+    clients: Clients,
+    scripts,
+    tags,
+    capabilities,
+  });
 
   // --- Identify --------------------------------------------------------------
   // Split rather than toggled, exactly as the desktop splits it: with a mixed
@@ -212,7 +264,7 @@ export function BuildActions({
     Actions.push({
       key: 'identify',
       label: summary.identifiable.length === 1 ? 'Identify client' : 'Identify clients',
-      icon: 'radio-outline',
+      icon: 'access-point',
       colour: '#2ecc71',
       kind: { type: 'identify', targets: summary.identifiable.map(Target) },
     });
@@ -233,18 +285,20 @@ export function BuildActions({
     Actions.push({
       key: 'wol',
       label: 'Wake on LAN',
-      icon: 'power-outline',
+      icon: 'power',
       colour: '#2ecc71',
       kind: { type: 'wol', targets: Clients.map(Target) },
     });
   }
+
+  Actions.push(...bulk);
 
   // --- Selection itself ------------------------------------------------------
   if (!allSelected) {
     Actions.push({
       key: 'select-all',
       label: 'Select all',
-      icon: 'checkmark-done-outline',
+      icon: 'checkbox-multiple-marked-outline',
       colour: '#3498db',
       kind: { type: 'selectAll' },
     });
@@ -254,7 +308,7 @@ export function BuildActions({
     Actions.push({
       key: 'clear',
       label: 'Clear selection',
-      icon: 'close-outline',
+      icon: 'close',
       colour: '#e74c3c',
       kind: { type: 'clear' },
     });

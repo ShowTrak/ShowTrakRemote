@@ -18,7 +18,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import {
@@ -35,11 +44,23 @@ import {
 } from '../src/lib/history';
 import { DescribeServer, RelativeTime } from '../src/lib/wording';
 import { Session } from '../src/state/session';
-import { Button, Card, Muted, Row, ScrollScreen, SectionTitle } from '../src/ui/components';
-import { StatusDot } from '../src/ui/status';
-import { Colours, FontSize, Spacing } from '../src/ui/theme';
+import {
+  Button,
+  Card,
+  Confirm,
+  IconButton,
+  IconDisc,
+  ListCard,
+  ListRow,
+  Muted,
+  ScrollScreen,
+  SectionTitle,
+} from '../src/ui/components';
+import { FontSize, Spacing, useTheme } from '../src/ui/theme';
 
 export default function DiscoverScreen() {
+  const T = useTheme();
+  const Insets = useSafeAreaInsets();
   const [Discovered, SetDiscovered] = useState<DiscoveredServer[]>([]);
   const [History, SetHistory] = useState<RememberedServer[]>([]);
   const [Searched, SetSearched] = useState(false);
@@ -78,7 +99,7 @@ export default function DiscoverScreen() {
         { identity: server.identity, name: server.name, host: server.host, port: server.port },
         Token
       );
-      router.push('/(connected)/workspace');
+      router.push('/home');
       return;
     }
     router.push({
@@ -105,39 +126,62 @@ export default function DiscoverScreen() {
 
   return (
     <ScrollScreen>
+      {/* The brand, as the Portal app's sign-in page opens with it. The header
+          is hidden here, so on Android the status bar has to be cleared by hand;
+          iOS insets the scroll view past it already. */}
+      <View style={[Styles.Hero, Platform.OS === 'android' && { paddingTop: Insets.top }]}>
+        <Image
+          source={require('../assets/icon.png')}
+          style={Styles.Logo}
+          accessibilityIgnoresInvertColors
+        />
+        <Text style={[Styles.Wordmark, { color: T.Text }]}>ShowTrak Remote</Text>
+        <Muted style={Styles.Tagline}>Your ShowTrak workspace, in your pocket.</Muted>
+      </View>
+
+      <SectionTitle>On this network</SectionTitle>
       {Discovered.length > 0 ? (
         <>
-          <SectionTitle>On this network</SectionTitle>
-          {Discovered.map((Server) => (
-            <Card key={Server.identity}>
-              <Row
+          <ListCard>
+            {Discovered.map((Server, Index) => (
+              <ListRow
+                key={Server.identity}
                 title={Server.name}
                 subtitle={DescribeServer(Server)}
-                leading={<StatusDot status={Server.sdkEnabled ? 'ONLINE' : 'OFFLINE'} />}
+                left={
+                  <IconDisc
+                    name="server-network"
+                    colour={Server.sdkEnabled ? T.Status.ONLINE : T.Status.OFFLINE}
+                  />
+                }
                 onPress={() => void Open(Server)}
+                last={Index === Discovered.length - 1}
               />
-              {!Server.sdkEnabled ? (
-                <Muted>
-                  The control API is switched off on this server, so it will refuse a connection.
-                  Enable it in Settings on the server.
-                </Muted>
-              ) : null}
-              {Server.sdkEnabled &&
-              !Server.pairingEnabled &&
-              !History.some((E) => E.identity === Server.identity) ? (
-                <Muted>
-                  This server is not accepting new devices. Turn on “Allow ShowTrak Remote Pairing”
-                  in its Settings.
-                </Muted>
-              ) : null}
-            </Card>
-          ))}
+            ))}
+          </ListCard>
+          {Discovered.map((Server) =>
+            !Server.sdkEnabled ? (
+              <Muted key={`${Server.identity}:sdk`} style={Styles.Note}>
+                {Server.name}: the control API is switched off on this server, so it will refuse a
+                connection. Enable it in Settings on the server.
+              </Muted>
+            ) : !Server.pairingEnabled && !History.some((E) => E.identity === Server.identity) ? (
+              <Muted key={`${Server.identity}:pairing`} style={Styles.Note}>
+                {Server.name} is not accepting new devices. Turn on “Allow ShowTrak Remote Pairing”
+                in its Settings.
+              </Muted>
+            ) : null
+          )}
         </>
       ) : (
         <Card>
           <View style={Styles.Searching}>
-            {!Searched ? <ActivityIndicator color={Colours.Accent} /> : null}
-            <Text style={Styles.SearchingText}>
+            {Searched ? (
+              <IconDisc name="access-point-off" colour={T.TextMuted} />
+            ) : (
+              <ActivityIndicator color={T.Accent} />
+            )}
+            <Text style={[Styles.SearchingText, { color: T.Text }]}>
               {Searched ? 'No servers found' : 'Looking for servers…'}
             </Text>
           </View>
@@ -148,11 +192,13 @@ export default function DiscoverScreen() {
       {HistoryOnly.length > 0 ? (
         <>
           <SectionTitle>Recent</SectionTitle>
-          {HistoryOnly.map((Entry) => (
-            <Card key={Entry.identity}>
-              <Row
+          <ListCard>
+            {HistoryOnly.map((Entry, Index) => (
+              <ListRow
+                key={Entry.identity}
                 title={Entry.name}
                 subtitle={`${Entry.lastHost}:${Entry.lastPort} · last used ${RelativeTime(Entry.lastConnectedAt)}`}
+                left={<IconDisc name="history" colour={T.Accent} />}
                 onPress={() =>
                   void Open({
                     identity: Entry.identity,
@@ -161,25 +207,39 @@ export default function DiscoverScreen() {
                     port: Entry.lastPort,
                   })
                 }
+                chevron={false}
+                last={Index === HistoryOnly.length - 1}
+                right={
+                  <IconButton
+                    icon="trash-can-outline"
+                    label={`Forget ${Entry.name}`}
+                    color={T.TextMuted}
+                    onPress={() =>
+                      Confirm(
+                        {
+                          title: `Forget ${Entry.name}?`,
+                          message:
+                            'This device will be unpaired locally and will need the workspace PIN to connect again.',
+                          confirmLabel: 'Forget',
+                        },
+                        () => void Forget(Entry.identity),
+                        true
+                      )
+                    }
+                  />
+                }
               />
-              <Button
-                label="Forget this server"
-                tone="danger"
-                confirm={{
-                  title: `Forget ${Entry.name}?`,
-                  message:
-                    'This device will be unpaired locally and will need the workspace PIN to connect again.',
-                  confirmLabel: 'Forget',
-                }}
-                onPress={() => Forget(Entry.identity)}
-              />
-            </Card>
-          ))}
+            ))}
+          </ListCard>
         </>
       ) : null}
 
       <SectionTitle>Other ways in</SectionTitle>
-      <Button label="Enter address manually" onPress={() => router.push('/manual')} />
+      <Button
+        label="Enter address manually"
+        icon="keyboard-outline"
+        onPress={() => router.push('/manual')}
+      />
 
       {/* Demo mode is for whoever signs the app off, not for operators. It is
           reached by long-pressing the version line below rather than by a
@@ -200,6 +260,7 @@ export default function DiscoverScreen() {
  * which is the point.
  */
 function DemoUnlock() {
+  const T = useTheme();
   const [Unlocked, SetUnlocked] = useState(false);
   const Version = Constants.expoConfig?.version ?? '';
 
@@ -208,12 +269,15 @@ function DemoUnlock() {
       <>
         <Button
           label="Open demo workspace"
+          icon="flask-outline"
           onPress={() => {
             Session.startDemo();
-            router.push('/(connected)/workspace');
+            router.push('/home');
           }}
         />
-        <Text style={Styles.Version}>Demo mode · no server, canned data</Text>
+        <Text style={[Styles.Version, { color: T.TextFaint }]}>
+          Demo mode · no server, canned data
+        </Text>
       </>
     );
   }
@@ -229,14 +293,35 @@ function DemoUnlock() {
       // anyone who has not been told otherwise that is all it is.
       accessibilityRole="text"
     >
-      <Text style={Styles.Version}>ShowTrak Remote {Version}</Text>
+      <Text style={[Styles.Version, { color: T.TextFaint }]}>ShowTrak Remote {Version}</Text>
     </Pressable>
   );
 }
 
 const Styles = StyleSheet.create({
+  Hero: {
+    alignItems: 'center',
+    gap: Spacing.Small,
+    paddingTop: Spacing.XLarge,
+    paddingBottom: Spacing.Medium,
+  },
+  Logo: {
+    width: 76,
+    height: 76,
+    borderRadius: 18,
+    marginBottom: Spacing.Tight,
+  },
+  Wordmark: {
+    fontSize: FontSize.Display,
+    fontWeight: '800',
+  },
+  Tagline: {
+    textAlign: 'center',
+  },
+  Note: {
+    paddingHorizontal: Spacing.Small,
+  },
   Version: {
-    color: Colours.TextFaint,
     fontSize: FontSize.Caption,
     textAlign: 'center',
     paddingVertical: Spacing.Medium,
@@ -247,7 +332,6 @@ const Styles = StyleSheet.create({
     gap: Spacing.Medium,
   },
   SearchingText: {
-    color: Colours.Text,
     fontSize: FontSize.Body,
     fontWeight: '600',
   },

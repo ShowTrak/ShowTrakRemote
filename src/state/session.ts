@@ -11,9 +11,20 @@
 // useSyncExternalStore (see ./hooks).
 
 import { AppState, type AppStateStatus } from 'react-native';
-import { ShowTrakControlClient, type Capabilities, type ClientView } from '@showtrak/server-sdk';
+import {
+  ShowTrakControlClient,
+  type Capabilities,
+  type AlertRuleView,
+  type ClientView,
+  type MonitoringActionFavouriteView,
+  type PendingAdoptionView,
+  type PublicSetting,
+  type RpcResult,
+} from '@showtrak/server-sdk';
 
 import { ClearDeviceToken, RememberServer } from '../lib/history';
+import { Alerts } from './alerts';
+import { PlayAlertSound, PlayCustomAlertAudio } from './sounds';
 import { CreateDemoController, type Controller } from '../lib/demo';
 
 export interface ConnectedServer {
@@ -117,6 +128,7 @@ export const Session = {
    */
   connect(server: ConnectedServer, deviceToken: string): void {
     Session.disconnect();
+    Alerts.reset();
 
     const Instance = new ShowTrakControlClient();
     Client = Instance as unknown as Controller;
@@ -174,6 +186,17 @@ export const Session = {
       Instance.on('modeChanged', Notify),
       Instance.on('alertsChanged', Notify),
       Instance.on('capabilitiesChanged', Notify),
+      Instance.on('pendingAdoptionChanged', Notify),
+      Instance.on('favouritesChanged', Notify),
+      Instance.on('alertRulesChanged', Notify),
+      Instance.on('settingsChanged', Notify),
+      // Alerts and their sounds go to app-wide owners rather than any screen, so
+      // they reach the operator whichever screen is open.
+      Instance.on('alert', (alert) => {
+        Alerts.push(alert);
+      }),
+      Instance.on('playSound', (name) => PlayAlertSound(name)),
+      Instance.on('playCustomAudio', (audio) => PlayCustomAlertAudio(audio)),
     ];
 
     Instance.connect({ host: server.host, port: server.port, deviceToken });
@@ -257,6 +280,55 @@ export function Manage(
   }));
 }
 
+/** Why the server refused an rpc call, in words that say who can fix it. */
+export function RefusalText(code: string): string {
+  switch (code) {
+    case 'edit_mode_required':
+      return 'Switch the server to Edit mode first.';
+    case 'forbidden':
+      return 'ShowTrak Remote is not permitted to do that on this server. It can be allowed under ShowTrak Remote Permissions in the server’s Settings.';
+    case 'not_connected':
+      return 'Not connected';
+    default:
+      return 'The server refused that change.';
+  }
+}
+
+/**
+ * Make a change through the management bridge and report what happened.
+ *
+ * Handlers answer in three shapes, and all three are read here so no screen has
+ * to: a refusal before the handler ran (mode, permission), an `[Err, Data]`
+ * tuple whose error is the handler's own words, or a `{ Success, Error }`
+ * result (live level control). The data is handed back for screens that need
+ * what was created.
+ */
+export async function Change<T = unknown>(
+  run: (controller: Controller) => Promise<RpcResult<unknown>> | undefined
+): Promise<{ ok: boolean; detail: string; data?: T }> {
+  if (!Client) return { ok: false, detail: 'Not connected' };
+  const Pending = run(Client);
+  if (!Pending) return { ok: false, detail: 'Not available in this session.' };
+  const Result = await Pending;
+  if (!Result.ok) return { ok: false, detail: RefusalText(Result.code) };
+  const Value = Result.result as unknown;
+  if (
+    Array.isArray(Value) &&
+    Value.length === 2 &&
+    (Value[0] === null || typeof Value[0] === 'string')
+  ) {
+    if (Value[0]) return { ok: false, detail: String(Value[0]) };
+    return { ok: true, detail: 'Saved', data: Value[1] as T };
+  }
+  if (Value && typeof Value === 'object' && 'Success' in (Value as object)) {
+    const Outcome = Value as { Success: boolean; Error?: string; Detail?: string };
+    return Outcome.Success
+      ? { ok: true, detail: Outcome.Detail || 'Done' }
+      : { ok: false, detail: Outcome.Error || 'The device refused that change.' };
+  }
+  return { ok: true, detail: 'Saved', data: Value as T };
+}
+
 // --- Reads -------------------------------------------------------------------
 // Thin, synchronous, and always safe to call. They answer from the SDK's caches
 // when connected and from an empty shape when not, so a screen never has to
@@ -269,7 +341,9 @@ const NO_CAPABILITIES: Capabilities = {
   monitoringManagement: false,
   alertManagement: false,
   identify: false,
+  monitoringActions: false,
   scripts: false,
+  remoteScripts: false,
   wol: false,
 };
 
@@ -300,5 +374,19 @@ export const Read = {
   },
   capabilities(): Capabilities {
     return Client ? Client.getCapabilities() : NO_CAPABILITIES;
+  },
+  /** Devices waiting to be adopted. Empty in demo mode and on servers that do not send it. */
+  pendingAdoption(): PendingAdoptionView[] {
+    return Client?.getPendingAdoption?.() ?? [];
+  },
+  /** Starred monitoring actions, offered on a selection of monitors. */
+  monitoringFavourites(): MonitoringActionFavouriteView[] {
+    return Client?.getMonitoringFavourites?.() ?? [];
+  },
+  alertRules(): AlertRuleView[] {
+    return Client?.getAlertRules?.() ?? [];
+  },
+  publicSettings(): PublicSetting[] {
+    return Client?.getPublicSettings?.() ?? [];
   },
 };

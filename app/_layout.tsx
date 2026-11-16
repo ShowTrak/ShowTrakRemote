@@ -1,23 +1,24 @@
 // Root layout.
 //
-// Owns two things no individual screen can: the global dark theme, and the
-// keep-awake that stops the phone sleeping while a session is live. An operator
+// Owns two things no individual screen can: the theme (dark or light, following
+// the system, in the ShowTrak Portal app's palette), and the keep-awake that stops the phone sleeping while a session is live. An operator
 // watching a status grid through a cue is not touching the screen, and a phone
 // that blanks itself mid-show is a phone they stop trusting.
 
 import { useEffect, useState } from 'react';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as SplashScreen from 'expo-splash-screen';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSession } from '../src/state/hooks';
 import { Backdrop } from '../src/ui/backdrop';
 import { BootScreen } from '../src/ui/boot';
 import { ReadHistory } from '../src/lib/history';
-import { Colours, NavigationColours } from '../src/ui/theme';
+import { useHeaderOptions } from '../src/ui/navigation';
+import { ThemeContext, useSystemPalette, useTheme } from '../src/ui/theme';
 
 const KEEP_AWAKE_TAG = 'showtrak-session';
 
@@ -90,70 +91,65 @@ function KeepAwakeWhileConnected() {
   return null;
 }
 
-const Styles = StyleSheet.create({
-  Root: {
-    flex: 1,
-    backgroundColor: Colours.Background,
-  },
-});
+function ThemedStack() {
+  const T = useTheme();
+  const Header = useHeaderOptions();
+  const Navigation = T.scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  return (
+    <ThemeProvider
+      value={{
+        ...Navigation,
+        colors: {
+          ...Navigation.colors,
+          // Transparent so the backdrop painted behind the navigator shows
+          // through. The navigator otherwise paints its own opaque card behind
+          // every screen, covering it.
+          background: 'transparent',
+          card: T.Tab,
+          text: T.Text,
+          border: T.Border,
+          primary: T.Accent,
+          notification: T.Danger,
+        },
+      }}
+    >
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: T.Background }]}>
+        <Backdrop />
+        <StatusBar style={T.scheme === 'dark' ? 'light' : 'dark'} />
+        <Stack screenOptions={Header}>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="manual" options={{ title: 'Enter address' }} />
+          <Stack.Screen name="pair" options={{ title: 'Pair' }} />
+          <Stack.Screen name="(connected)" options={{ headerShown: false }} />
+        </Stack>
+      </View>
+    </ThemeProvider>
+  );
+}
 
 export default function RootLayout() {
   const Ready = useBootReady();
-
-  if (!Ready) {
-    return (
-      <SafeAreaProvider>
-        <StatusBar style="light" />
-        <BootScreen />
-      </SafeAreaProvider>
-    );
-  }
+  // The Portal app's palette for the system's current appearance. Read here,
+  // once, and handed down, so every screen switches together when the phone
+  // changes between light and dark.
+  const Palette = useSystemPalette();
 
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
-      <KeepAwakeWhileConnected />
-      <View style={Styles.Root}>
-        <Backdrop />
-        <ThemeProvider
-          value={{ ...DarkTheme, colors: { ...DarkTheme.colors, ...NavigationColours } }}
-        >
-          <Stack
-            screenOptions={{
-              // Native header and transitions — the chrome is the platform's, the
-              // workspace inside it is ShowTrak's (PLAN.md §8.8).
-              //
-              // On iOS the header is transparent over a system blur and the title
-              // is a large title that collapses on scroll. Both come free from the
-              // platform and are most of what makes a screen read as an iOS app
-              // rather than a styled canvas; faking either is exactly the
-              // "website in a wrapper" impression the plan warns against.
-              ...Platform.select({
-                ios: {
-                  headerLargeTitle: true,
-                  headerTransparent: true,
-                  headerBlurEffect: 'systemChromeMaterialDark' as const,
-                  headerShadowVisible: false,
-                  headerLargeTitleShadowVisible: false,
-                  headerLargeStyle: { backgroundColor: 'transparent' },
-                },
-                default: {
-                  headerStyle: { backgroundColor: 'rgba(12, 9, 28, 0.92)' },
-                },
-              }),
-              headerTintColor: Colours.Text,
-              headerTitleStyle: { fontWeight: '700' },
-              contentStyle: { backgroundColor: 'transparent' },
-              animation: 'slide_from_right',
-            }}
-          >
-            <Stack.Screen name="index" options={{ title: 'ShowTrak Remote' }} />
-            <Stack.Screen name="manual" options={{ title: 'Enter Address' }} />
-            <Stack.Screen name="pair" options={{ title: 'Pair' }} />
-            <Stack.Screen name="(connected)" options={{ headerShown: false }} />
-          </Stack>
-        </ThemeProvider>
-      </View>
-    </SafeAreaProvider>
+    <ThemeContext.Provider value={Palette}>
+      <SafeAreaProvider>
+        {Ready ? (
+          <>
+            <KeepAwakeWhileConnected />
+            <ThemedStack />
+          </>
+        ) : (
+          <>
+            <StatusBar style={Palette.scheme === 'dark' ? 'light' : 'dark'} />
+            <BootScreen />
+          </>
+        )}
+      </SafeAreaProvider>
+    </ThemeContext.Provider>
   );
 }

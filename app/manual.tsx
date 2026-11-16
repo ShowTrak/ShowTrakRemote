@@ -13,10 +13,10 @@
 
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { Button, Card, Muted, ScrollScreen, SectionTitle } from '../src/ui/components';
-import { Colours, FontSize, MinTouchTarget, Radius, Spacing } from '../src/ui/theme';
+import { Button, Card, Muted, ScrollScreen, SectionTitle, TextField } from '../src/ui/components';
+import { Spacing } from '../src/ui/theme';
 
 const DEFAULT_PORT = '3000';
 
@@ -49,41 +49,39 @@ export default function ManualScreen() {
   return (
     <ScrollScreen>
       <SectionTitle>Server address</SectionTitle>
-      <Card>
-        <View style={Styles.Field}>
-          <Text style={Styles.Label}>Host or IP address</Text>
-          <TextInput
-            style={Styles.Input}
-            value={Host}
-            onChangeText={SetHost}
-            placeholder="192.168.1.50"
-            placeholderTextColor={Colours.TextFaint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            inputMode="url"
-            returnKeyType="next"
-            accessibilityLabel="Server host or IP address"
-          />
-        </View>
-        <View style={Styles.Field}>
-          <Text style={Styles.Label}>Port</Text>
-          <TextInput
-            style={Styles.Input}
-            value={Port}
-            onChangeText={SetPort}
-            placeholder={DEFAULT_PORT}
-            placeholderTextColor={Colours.TextFaint}
-            keyboardType="number-pad"
-            inputMode="numeric"
-            maxLength={5}
-            accessibilityLabel="Server port"
-          />
-          {!PortValid ? <Text style={Styles.Error}>Port must be between 1 and 65535.</Text> : null}
-        </View>
+      <Card style={Styles.Fields}>
+        <TextField
+          label="Host or IP address"
+          value={Host}
+          onChangeText={SetHost}
+          placeholder="192.168.1.50"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          inputMode="url"
+          returnKeyType="next"
+          accessibilityLabel="Server host or IP address"
+        />
+        <TextField
+          label="Port"
+          value={Port}
+          onChangeText={SetPort}
+          placeholder={DEFAULT_PORT}
+          keyboardType="number-pad"
+          inputMode="numeric"
+          maxLength={5}
+          accessibilityLabel="Server port"
+          error={PortValid ? null : 'Port must be between 1 and 65535.'}
+        />
       </Card>
 
-      <Button label="Continue" tone="primary" disabled={!Valid} onPress={Continue} />
+      <Button
+        label="Continue"
+        tone="primary"
+        icon="arrow-right"
+        disabled={!Valid}
+        onPress={Continue}
+      />
 
       <Muted>
         ShowTrak Server listens on port {DEFAULT_PORT} unless it was changed. The server’s address
@@ -94,28 +92,7 @@ export default function ManualScreen() {
 }
 
 const Styles = StyleSheet.create({
-  Field: {
-    gap: Spacing.Tight,
-  },
-  Label: {
-    color: Colours.TextMuted,
-    fontSize: FontSize.Caption,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  Input: {
-    minHeight: MinTouchTarget,
-    backgroundColor: Colours.SurfaceRaised,
-    borderRadius: Radius.Small,
-    borderWidth: 1,
-    borderColor: Colours.Border,
-    paddingHorizontal: Spacing.Medium,
-    color: Colours.Text,
-    fontSize: FontSize.Title,
-  },
-  Error: {
-    color: Colours.Danger,
-    fontSize: FontSize.Caption,
+  Fields: {
+    gap: Spacing.Medium,
   },
 });

@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ScriptExecutionView } from '@showtrak/server-sdk';
 
 import {
@@ -29,20 +29,12 @@ import {
   SETTLED_DISMISS_MS,
   SummariseExecutions,
 } from '../lib/executions';
-import { Colours, FontSize, MinTouchTarget, Radius, Spacing } from './theme';
+import { FontSize, MinTouchTarget, Radius, Spacing, useTheme, type Palette } from './theme';
 
-/** Status colours, from the SDK's palette so a row matches its tile. */
-const TONE = {
-  Running: Colours.Accent,
-  Queued: 'rgba(120, 126, 134, 0.9)',
-  Completed: 'rgba(38, 214, 44, 0.98)',
-  Failed: 'rgba(224, 36, 36, 0.98)',
-} as const;
-
-function ToneFor(execution: ScriptExecutionView): string {
-  if (execution.Status === 'Failed') return TONE.Failed;
-  if (execution.Status === 'Completed') return TONE.Completed;
-  return IsQueued(execution) ? TONE.Queued : TONE.Running;
+function ToneFor(execution: ScriptExecutionView, t: Palette): string {
+  if (execution.Status === 'Failed') return t.Status.OFFLINE;
+  if (execution.Status === 'Completed') return t.Status.ONLINE;
+  return IsQueued(execution) ? t.Status.IDLE : t.Accent;
 }
 
 /**
@@ -89,9 +81,10 @@ export function ExecutionPanel({
 }: {
   executions: ScriptExecutionView[];
   inline?: boolean;
-  /** Safe-area padding, so the floating panel clears the home indicator. */
+  /** Distance from the bottom of the screen, so the floating panel clears what is below it. */
   bottomInset?: number;
 }) {
+  const T = useTheme();
   const Visible = useVisibleWhileWorking(executions);
   const [Collapsed, SetCollapsed] = useState(false);
 
@@ -99,12 +92,15 @@ export function ExecutionPanel({
 
   const Summary = SummariseExecutions(executions);
   const Working = Summary.running > 0;
+  const HeadTone = Summary.failed > 0 ? T.Status.OFFLINE : Working ? T.Accent : T.Status.ONLINE;
 
   return (
     <View
       style={[
         Styles.Panel,
-        inline ? Styles.Inline : Styles.Floating,
+        // Opaque when floating, so the list it covers does not show through it.
+        { backgroundColor: inline ? T.Surface : T.Sheet, borderColor: T.Border },
+        inline ? null : Styles.Floating,
         !inline && { bottom: bottomInset + Spacing.Small },
       ]}
     >
@@ -113,21 +109,21 @@ export function ExecutionPanel({
         accessibilityLabel={`Script executions, ${Summary.label}`}
         accessibilityState={{ expanded: !Collapsed }}
         onPress={() => SetCollapsed((Value) => !Value)}
-        style={({ pressed }) => [Styles.Header, pressed && Styles.Pressed]}
+        style={({ pressed }) => [Styles.Header, pressed && { opacity: 0.7 }]}
       >
-        <Ionicons
-          name={Working ? 'sync' : Summary.failed > 0 ? 'alert-circle' : 'checkmark-circle'}
-          size={18}
-          color={Summary.failed > 0 ? TONE.Failed : Working ? Colours.Accent : TONE.Completed}
+        <MaterialCommunityIcons
+          name={Working ? 'sync' : Summary.failed > 0 ? 'alert-circle' : 'check-circle'}
+          size={20}
+          color={HeadTone}
         />
-        <Text style={Styles.HeaderTitle} numberOfLines={1}>
+        <Text style={[Styles.HeaderTitle, { color: T.Text }]} numberOfLines={1}>
           {Working ? 'Running scripts' : 'Scripts finished'}
         </Text>
-        <Text style={Styles.HeaderCount}>{Summary.label}</Text>
-        <Ionicons
+        <Text style={[Styles.HeaderCount, { color: T.TextMuted }]}>{Summary.label}</Text>
+        <MaterialCommunityIcons
           name={Collapsed ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={Colours.TextFaint}
+          size={20}
+          color={T.TextFaint}
         />
       </Pressable>
 
@@ -147,7 +143,8 @@ export function ExecutionPanel({
 }
 
 function ExecutionRow({ execution }: { execution: ScriptExecutionView }) {
-  const Tone = ToneFor(execution);
+  const T = useTheme();
+  const Tone = ToneFor(execution, T);
   const Pending = execution.Status === 'Pending';
   // A settled execution fills its bar regardless of the last progress figure it
   // reported — a script that failed at 40% should not leave a bar that looks
@@ -158,20 +155,24 @@ function ExecutionRow({ execution }: { execution: ScriptExecutionView }) {
     <View style={Styles.Row}>
       <View style={Styles.RowHeader}>
         <View style={[Styles.Dot, { backgroundColor: Tone }]} />
-        <Text style={Styles.RowClient} numberOfLines={1}>
+        <Text style={[Styles.RowClient, { color: T.Text }]} numberOfLines={1}>
           {ExecutionClientLabel(execution)}
         </Text>
-        <Text style={Styles.RowScript} numberOfLines={1}>
+        <Text style={[Styles.RowScript, { color: T.TextMuted }]} numberOfLines={1}>
           {execution.Script?.Name || execution.Script?.ID || 'Script'}
         </Text>
       </View>
 
-      <View style={Styles.Track}>
+      <View style={[Styles.Track, { backgroundColor: T.Track }]}>
         <View style={[Styles.Fill, { width: `${Percent}%`, backgroundColor: Tone }]} />
       </View>
 
       <Text
-        style={[Styles.RowState, execution.Status === 'Failed' && Styles.RowStateFailed]}
+        style={[
+          Styles.RowState,
+          { color: execution.Status === 'Failed' ? T.Status.OFFLINE : T.TextMuted },
+          execution.Status === 'Failed' && Styles.RowStateFailed,
+        ]}
         numberOfLines={2}
       >
         {DescribeExecution(execution)}
@@ -182,55 +183,49 @@ function ExecutionRow({ execution }: { execution: ScriptExecutionView }) {
 
 const Styles = StyleSheet.create({
   Panel: {
-    borderRadius: Radius.Medium,
-    borderWidth: 1,
-    borderColor: Colours.Border,
-    backgroundColor: 'rgba(17, 14, 41, 0.97)',
+    borderRadius: Radius.Large,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   Floating: {
     position: 'absolute',
-    left: Spacing.Medium,
-    right: Spacing.Medium,
-    // Above the selection bar, which is the only other thing down here.
+    left: Spacing.Large,
+    right: Spacing.Large,
     zIndex: 10,
-  },
-  Inline: {
-    marginTop: Spacing.Small,
+    shadowColor: '#000000',
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
   Header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.Small,
-    minHeight: MinTouchTarget,
-    paddingHorizontal: Spacing.Medium,
-  },
-  Pressed: {
-    opacity: 0.7,
+    minHeight: MinTouchTarget + 4,
+    paddingHorizontal: Spacing.Large,
   },
   HeaderTitle: {
-    color: Colours.Text,
     fontSize: FontSize.Body,
     fontWeight: '700',
   },
   HeaderCount: {
     flex: 1,
     textAlign: 'right',
-    color: Colours.TextMuted,
-    fontSize: FontSize.Caption,
+    fontSize: FontSize.Small,
   },
   List: {
     // Four rows or so, then it scrolls. A twenty-machine run must not cover the
-    // grid it is reporting on.
-    maxHeight: 210,
+    // list it is reporting on.
+    maxHeight: 220,
   },
   ListContent: {
-    paddingHorizontal: Spacing.Medium,
-    paddingBottom: Spacing.Medium,
+    paddingHorizontal: Spacing.Large,
+    paddingBottom: Spacing.Large,
     gap: Spacing.Medium,
   },
   Row: {
-    gap: Spacing.Tight,
+    gap: Spacing.Tight + 2,
   },
   RowHeader: {
     flexDirection: 'row',
@@ -244,32 +239,27 @@ const Styles = StyleSheet.create({
   },
   RowClient: {
     flexShrink: 1,
-    color: Colours.Text,
-    fontSize: FontSize.Caption,
+    fontSize: FontSize.Small,
     fontWeight: '700',
   },
   RowScript: {
     flex: 1,
     textAlign: 'right',
-    color: Colours.TextFaint,
-    fontSize: FontSize.Caption,
+    fontSize: FontSize.Small,
   },
   Track: {
-    height: 3,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    height: 5,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   Fill: {
     height: '100%',
-    borderRadius: 5,
+    borderRadius: 3,
   },
   RowState: {
-    color: Colours.TextMuted,
-    fontSize: 10,
+    fontSize: FontSize.Caption,
   },
   RowStateFailed: {
-    color: TONE.Failed,
     fontWeight: '600',
   },
 });

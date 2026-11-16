@@ -1,9 +1,9 @@
 // The actions sheet — the phone's version of the desktop's right-click menu.
 //
 // Built rather than delegated to ActionSheetIOS, for one reason that decides it:
-// the desktop's menu gives every script its own icon and colour, and operators
-// navigate that menu by colour under pressure. A system action sheet is text
-// only, so using one would drop the single feature that makes the menu fast.
+// the desktop's menu gives every script its own colour, and operators navigate
+// that menu by colour under pressure. A system action sheet is text only, so
+// using one would drop the single feature that makes the menu fast.
 //
 // It behaves like a platform sheet in every other respect: slides from the
 // bottom, dims and dismisses on a backdrop tap, respects the home indicator,
@@ -21,11 +21,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
 import type { Action } from '../lib/selection';
-import { Colours, FontSize, MinTouchTarget, Radius, Spacing } from './theme';
+import type { IconName } from './components';
+import { FontSize, MinTouchTarget, Radius, Spacing, Tint, useTheme } from './theme';
 
 export function ActionSheet({
   visible,
@@ -41,6 +42,7 @@ export function ActionSheet({
   /** Runs the action and reports what the server said. */
   onRun: (action: Action) => Promise<{ ok: boolean; detail: string }>;
 }) {
+  const T = useTheme();
   const Insets = useSafeAreaInsets();
   const [Busy, SetBusy] = useState<string | null>(null);
 
@@ -60,7 +62,7 @@ export function ActionSheet({
       }
       // Closing on success and staying open on failure is deliberate: a refused
       // action leaves the operator where they can read the reason and try the
-      // next thing, rather than dumping them back on the grid with a toast.
+      // next thing, rather than dumping them back on the list with a toast.
       onClose();
     } catch (Error_) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -75,9 +77,15 @@ export function ActionSheet({
       void Run(action);
       return;
     }
+    // A Critical script reads as destructive, so Cancel is the button that looks
+    // like the safe default, as it is in the desk's red confirmation.
     Alert.alert(action.label, action.confirm, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Run', onPress: () => void Run(action) },
+      {
+        text: action.kind.type === 'script' ? 'Run Script' : 'Run',
+        style: action.critical ? 'destructive' : 'default',
+        onPress: () => void Run(action),
+      },
     ]);
   };
 
@@ -92,9 +100,20 @@ export function ActionSheet({
       statusBarTranslucent
     >
       <Pressable style={Styles.Backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-      <View style={[Styles.Sheet, { paddingBottom: Insets.bottom + Spacing.Medium }]}>
-        <View style={Styles.Grabber} />
-        <Text style={Styles.Title}>{title}</Text>
+      <View
+        style={[
+          Styles.Sheet,
+          {
+            backgroundColor: T.Sheet,
+            borderColor: T.Border,
+            paddingBottom: Insets.bottom + Spacing.Medium,
+          },
+        ]}
+      >
+        <View style={[Styles.Grabber, { backgroundColor: T.TextFaint }]} />
+        <Text style={[Styles.Title, { color: T.TextMuted }]} numberOfLines={1}>
+          {title}
+        </Text>
 
         <ScrollView
           style={Styles.List}
@@ -102,40 +121,50 @@ export function ActionSheet({
           showsVerticalScrollIndicator={false}
         >
           {actions.length === 0 ? (
-            <Text style={Styles.Empty}>
+            <Text style={[Styles.Empty, { color: T.TextMuted }]}>
               Nothing can be done with this selection. Scripts, identify and wake are switched off
               for ShowTrak Remote on this server, or the selection holds no real clients.
             </Text>
           ) : (
-            actions.map((Item) => (
-              <Pressable
-                key={Item.key}
-                accessibilityRole="button"
-                accessibilityLabel={Item.label}
-                accessibilityState={{ busy: Busy === Item.key, disabled: Busy !== null }}
-                disabled={Busy !== null}
-                onPress={() => Press(Item)}
-                style={({ pressed }) => [
-                  Styles.Item,
-                  pressed && Styles.ItemPressed,
-                  Busy !== null && Busy !== Item.key && Styles.ItemDimmed,
-                ]}
-              >
-                {Busy === Item.key ? (
-                  <ActivityIndicator color={Item.colour} style={Styles.Icon} />
-                ) : (
-                  <Ionicons
-                    name={Item.icon as never}
-                    size={20}
-                    color={Item.colour}
-                    style={Styles.Icon}
-                  />
-                )}
-                <Text style={Styles.ItemLabel} numberOfLines={1}>
-                  {Item.label}
-                </Text>
-              </Pressable>
-            ))
+            <View style={[Styles.Card, { backgroundColor: T.Surface }]}>
+              {actions.map((Item, Index) => (
+                <Pressable
+                  key={Item.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={Item.label}
+                  accessibilityState={{ busy: Busy === Item.key, disabled: Busy !== null }}
+                  disabled={Busy !== null}
+                  onPress={() => Press(Item)}
+                  style={({ pressed }) => [
+                    Styles.Item,
+                    Index < actions.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: T.Border,
+                    },
+                    pressed && { backgroundColor: T.SurfacePressed },
+                    Busy !== null && Busy !== Item.key && Styles.ItemDimmed,
+                  ]}
+                >
+                  <View style={[Styles.IconDisc, { backgroundColor: Tint(Item.colour, 0.18) }]}>
+                    {Busy === Item.key ? (
+                      <ActivityIndicator color={Item.colour} size="small" />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name={Item.icon as IconName}
+                        size={18}
+                        color={Item.colour}
+                      />
+                    )}
+                  </View>
+                  <Text style={[Styles.ItemLabel, { color: T.Text }]} numberOfLines={1}>
+                    {Item.label}
+                  </Text>
+                  {Item.critical ? (
+                    <MaterialCommunityIcons name="alert-outline" size={18} color={T.Danger} />
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
           )}
         </ScrollView>
       </View>
@@ -145,11 +174,7 @@ export function ActionSheet({
 
 const Styles = StyleSheet.create({
   Backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   Sheet: {
@@ -158,62 +183,59 @@ const Styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     maxHeight: '75%',
-    backgroundColor: '#171334',
-    borderTopLeftRadius: Radius.Large,
-    borderTopRightRadius: Radius.Large,
-    borderTopWidth: 1,
-    borderColor: Colours.Border,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.Small,
-    paddingHorizontal: Spacing.Medium,
-    gap: Spacing.Small,
+    paddingHorizontal: Spacing.Large,
+    gap: Spacing.Medium,
   },
   Grabber: {
     alignSelf: 'center',
     width: 36,
     height: 5,
     borderRadius: 3,
-    backgroundColor: Colours.TextFaint,
   },
   Title: {
-    color: Colours.TextMuted,
     fontSize: FontSize.Caption,
     fontWeight: '700',
-    letterSpacing: 1.2,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    paddingHorizontal: Spacing.Small,
   },
   List: {
     flexGrow: 0,
   },
   ListContent: {
-    gap: Spacing.Tight,
+    paddingBottom: Spacing.Small,
+  },
+  Card: {
+    borderRadius: Radius.Large,
+    overflow: 'hidden',
   },
   Item: {
-    minHeight: MinTouchTarget,
+    minHeight: MinTouchTarget + 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.Medium,
-    paddingHorizontal: Spacing.Small,
-    borderRadius: Radius.Medium,
-  },
-  ItemPressed: {
-    backgroundColor: Colours.SurfacePressed,
+    paddingHorizontal: Spacing.Large,
+    paddingVertical: Spacing.Small,
   },
   ItemDimmed: {
     opacity: 0.35,
   },
-  Icon: {
-    width: 24,
-    textAlign: 'center',
+  IconDisc: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   ItemLabel: {
     flex: 1,
-    color: Colours.Text,
     fontSize: FontSize.Body,
     fontWeight: '600',
   },
   Empty: {
-    color: Colours.TextMuted,
     fontSize: FontSize.Body,
     lineHeight: 21,
     padding: Spacing.Medium,

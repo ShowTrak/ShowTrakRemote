@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "showtrak",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -58,7 +58,9 @@
           "backgroundColor": "#0c091c",
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "./plugins/withSceneLifecycle",
+      "expo-audio"
     ],
     "primaryColor": "#8b0fd6"
   }

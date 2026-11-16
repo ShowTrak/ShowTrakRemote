@@ -19,6 +19,19 @@
     "src/lib/sections.ts",
     "src/lib/timeline.ts",
     "src/lib/selection.ts",
-    "src/lib/executions.ts"
+    "src/lib/bulk-actions.ts",
+    "src/lib/client-search.ts",
+    "src/lib/executions.ts",
+    "src/lib/entity-tabs.ts",
+    "src/lib/entity-format.ts",
+    "src/lib/live-levels.ts",
+    "src/lib/monitor-fields.ts",
+    "src/lib/kiosk-conditions.ts",
+    "src/lib/entity-editors.ts",
+    "src/lib/scope-model.ts",
+    "src/lib/organisation.ts",
+    "src/lib/client-edit.ts",
+    "src/lib/client-conditions.ts",
+    "src/lib/alert-rules.ts"
   ]
 }

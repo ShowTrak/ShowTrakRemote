@@ -19,12 +19,15 @@ import { ShowTrakControlClient, type PairErrorCode } from '@showtrak/server-sdk'
 import { SaveDeviceToken } from '../src/lib/history';
 import { PairFailureMessage } from '../src/lib/wording';
 import { Session } from '../src/state/session';
-import { Button, Card, Muted, ScrollScreen, SectionTitle } from '../src/ui/components';
-import { Colours, FontSize, MinTouchTarget, Radius, Spacing } from '../src/ui/theme';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+
+import { Button, Card, IconDisc, Muted, ScrollScreen, SectionTitle } from '../src/ui/components';
+import { FontSize, Spacing, Tint, useTheme } from '../src/ui/theme';
 
 const PIN_LENGTH = 4;
 
 export default function PairScreen() {
+  const T = useTheme();
   const Params = useLocalSearchParams<{
     identity: string;
     name: string;
@@ -85,7 +88,7 @@ export default function PairScreen() {
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await SaveDeviceToken(Identity, Result.deviceToken);
     Session.connect({ identity: Identity, name: Name, host: Host, port: Port }, Result.deviceToken);
-    router.replace('/(connected)/workspace');
+    router.replace('/home');
   };
 
   const Press = (Digit: string) => {
@@ -108,27 +111,42 @@ export default function PairScreen() {
   return (
     <ScrollScreen>
       <SectionTitle>Pairing with</SectionTitle>
-      <Card>
-        <Text style={Styles.ServerName}>{Name}</Text>
-        <Muted>
-          {Host}:{Port}
-        </Muted>
+      <Card style={Styles.ServerCard}>
+        <IconDisc name="server-network" colour={T.Accent} size={42} />
+        <View style={Styles.ServerText}>
+          <Text style={[Styles.ServerName, { color: T.Text }]} numberOfLines={1}>
+            {Name}
+          </Text>
+          <Muted>
+            {Host}:{Port}
+          </Muted>
+        </View>
       </Card>
 
       {Message ? (
-        <Card style={Styles.FailureCard}>
-          <Text style={Styles.FailureText}>{Message}</Text>
+        <Card
+          style={[
+            Styles.FailureCard,
+            { backgroundColor: Tint(T.Danger, 0.12), borderColor: Tint(T.Danger, 0.5) },
+          ]}
+        >
+          <MaterialCommunityIcons name="alert-circle-outline" size={20} color={T.Danger} />
+          <Text style={[Styles.FailureText, { color: T.Text }]}>{Message}</Text>
         </Card>
       ) : null}
 
       {PinRequired ? (
         <>
-          <SectionTitle>Workspace PIN</SectionTitle>
+          <Text style={[Styles.PinTitle, { color: T.Text }]}>Enter the workspace PIN</Text>
           <View style={Styles.PinRow}>
             {Array.from({ length: PIN_LENGTH }).map((_, Index) => (
               <View
                 key={Index}
-                style={[Styles.PinDot, Index < Pin.length && Styles.PinDotFilled]}
+                style={[
+                  Styles.PinDot,
+                  { borderColor: T.TextFaint },
+                  Index < Pin.length && { backgroundColor: T.Accent, borderColor: T.Accent },
+                ]}
               />
             ))}
           </View>
@@ -147,10 +165,16 @@ export default function PairScreen() {
             <Key label="⌫" onPress={Backspace} disabled={Busy || LockedOut || Pin.length === 0} />
           </View>
 
-          <Muted>
+          <Muted style={Styles.Centred}>
             The workspace PIN is the same 4-digit code the ShowTrak Web UI asks for. It is set under
             Web UI in the server’s Settings.
           </Muted>
+          <Button
+            label="This workspace has no PIN"
+            tone="ghost"
+            disabled={Busy || LockedOut}
+            onPress={() => Attempt('')}
+          />
         </>
       ) : (
         <>
@@ -158,19 +182,12 @@ export default function PairScreen() {
           <Button
             label={Busy ? 'Pairing…' : 'Pair this device'}
             tone="primary"
+            icon="link-variant"
             disabled={Busy || LockedOut}
             onPress={() => Attempt('')}
           />
         </>
       )}
-
-      {PinRequired ? (
-        <Button
-          label="This workspace has no PIN"
-          disabled={Busy || LockedOut}
-          onPress={() => Attempt('')}
-        />
-      ) : null}
     </ScrollScreen>
   );
 }
@@ -184,19 +201,25 @@ function Key({
   onPress: () => void;
   disabled: boolean;
 }) {
+  const T = useTheme();
+  const Delete = label === '⌫';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label === '⌫' ? 'Delete' : label}
+      accessibilityLabel={Delete ? 'Delete' : label}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         Styles.Key,
-        disabled && Styles.KeyDisabled,
-        pressed && Styles.KeyPressed,
+        { backgroundColor: Delete ? 'transparent' : pressed ? T.SurfacePressed : T.Surface },
+        disabled && { opacity: 0.35 },
       ]}
     >
-      <Text style={Styles.KeyLabel}>{label}</Text>
+      {Delete ? (
+        <MaterialCommunityIcons name="backspace-outline" size={26} color={T.Text} />
+      ) : (
+        <Text style={[Styles.KeyLabel, { color: T.Text }]}>{label}</Text>
+      )}
     </Pressable>
   );
 }
@@ -213,65 +236,76 @@ function DevicePlatform(): 'ios' | 'android' {
   return Platform.OS === 'ios' ? 'ios' : 'android';
 }
 
+const KEY_SIZE = 76;
+
 const Styles = StyleSheet.create({
+  ServerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Medium,
+  },
+  ServerText: {
+    flex: 1,
+    gap: 2,
+  },
   ServerName: {
-    color: Colours.Text,
     fontSize: FontSize.Title,
     fontWeight: '700',
   },
   FailureCard: {
-    borderColor: Colours.Danger,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.Medium,
+    borderWidth: 1,
   },
   FailureText: {
-    color: Colours.Text,
+    flex: 1,
     fontSize: FontSize.Body,
     lineHeight: 21,
+  },
+  PinTitle: {
+    fontSize: FontSize.Title,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: Spacing.Medium,
   },
   PinRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: Spacing.Large,
+    gap: Spacing.Large + 4,
     paddingVertical: Spacing.Medium,
   },
   PinDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: Colours.Border,
   },
-  PinDotFilled: {
-    backgroundColor: Colours.Accent,
-    borderColor: Colours.Accent,
-  },
+  // Three round keys a row, centred, as the system passcode pad lays them out.
   Keypad: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.Medium,
     justifyContent: 'center',
+    columnGap: Spacing.XLarge,
+    rowGap: Spacing.Large,
+    alignSelf: 'center',
+    width: KEY_SIZE * 3 + Spacing.XLarge * 2,
   },
   Key: {
-    width: '30%',
-    minHeight: MinTouchTarget + 20,
-    borderRadius: Radius.Medium,
-    backgroundColor: Colours.SurfaceRaised,
-    borderWidth: 1,
-    borderColor: Colours.Border,
+    width: KEY_SIZE,
+    height: KEY_SIZE,
+    borderRadius: KEY_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   KeySpacer: {
-    width: '30%',
-  },
-  KeyDisabled: {
-    opacity: 0.35,
-  },
-  KeyPressed: {
-    opacity: 0.6,
+    width: KEY_SIZE,
   },
   KeyLabel: {
-    color: Colours.Text,
-    fontSize: FontSize.Heading,
-    fontWeight: '600',
+    fontSize: 30,
+    fontWeight: '500',
+  },
+  Centred: {
+    textAlign: 'center',
   },
 });

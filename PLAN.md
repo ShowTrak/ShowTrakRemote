@@ -11,7 +11,11 @@ and deleted once the work is done (same convention as the server's old
 is waiting on an answer.
 
 **Progress:** phases 0a, 0b, 1, 2 and 3 are done and verified end to end against
-a real server. Phase 4 (management screens beyond groups), phase 5 (polish) and
+a real server. Phase 4 (Web UI parity) was built on 2026-11-02: client editing and
+adoption, groups and tags with a scope picker, monitor / dummy / FreeKiosk editors
+and live faders, alert rules, the alert tray with sounds, selection bulk actions
+and search. Every server call was round-tripped against a real server; the
+screens have had only a first look on the simulator. Phase 5 (polish) and
 phase 6 (store builds) remain — see §12.
 
 ---
@@ -636,45 +640,44 @@ Two caveats for the hook layer:
 
 ```
 app/
-  (setup)/
-    discover.tsx        mDNS list + history + "Enter address manually"
-    manual.tsx          host / port entry
-    pair.tsx            PIN keypad, or straight through when pinRequired = false
-    scan.tsx            QR pairing
+  index.tsx             mDNS list + history + "Enter address manually"
+  manual.tsx            host / port entry
+  pair.tsx              PIN keypad, or straight through when pinRequired = false
   (connected)/
-    _layout.tsx         stack; mode pill and stale banner
-    index.tsx           status grid + tag filter + selection — the main screen
+    _layout.tsx         stack over the tabs; stale banner; owns leaving
+    (tabs)/
+      _layout.tsx       Home / Clients / Show; header with back + mode pill
+      home.tsx          mode, alerts, status counters, needs attention, scripts, groups
+      clients.tsx       grouped list + tag and status filters + selection
+      show.tsx          mode, alerts, wake all, save show, groups link, disconnect
     client/[slug].tsx   the desktop's Client Info panel
-    settings.tsx        mode toggle, alerts, wake all, save show
     groups.tsx          groups + tags, roll-up status                 (edit mode)
     monitoring.tsx      targets, dummies, FreeKiosk terminals             — TODO
     alerts.tsx          rules list, enable / disable                      — TODO
-  _layout.tsx           root; connection lifecycle, AppState handling
+  _layout.tsx           root; theme, keep-awake
 ```
 
-**A stack, not a tab bar** (revised 2026-08-02). The first cut gave Clients,
-Groups, Scripts and Show a tab each. Three of those turned out not to be
-destinations at all:
+**Home, Clients and Show tabs** (revised 2026-11-02, superseding the single
+screen of 2026-08-02). The app now follows the ShowTrak Portal app's structure: a
+show is a set of peer destinations in a tab bar, with detail screens pushed on
+top. What the 2026-08-02 revision got right still holds and is kept:
 
-- _Scripts_ was a screen for picking a script and then choosing what to run it
-  on — the desktop's flow inverted. On the desk you select the machines and then
-  pick the verb, which is faster (one gesture covers six machines) and safer (you
-  are looking at what you are about to act on when you commit). The app now does
-  the same: long-press to start selecting, then **Actions**.
-- _Groups_ was already on the workspace, as the sections the grid is built from.
-  A second screen listing the same groups was a duplicate view of one model.
-  Group management moved behind Settings, where it is used once a season.
-- _Show_ was workspace controls, which is a settings screen — somewhere you go
-  and come back from, not a peer of the workspace.
+- Scripts are not a destination. On the desk you select the machines and then
+  pick the verb; the Clients tab does the same (long-press or **Select**, then
+  **Actions**).
+- Group management is used once a season, so it stays a pushed screen (from Show
+  and from Home's Groups section), not a tab.
 
-That leaves one destination, so there is nothing for a tab bar to switch between,
-and everything else is a push with a native back. Disconnecting is the
-workspace's own back button, because on a phone that is what back from the root
-means.
+What changed is that the workspace now has a genuine second view. **Home** answers
+"is anything wrong" without scrolling a list: the mode, whether alert actions are
+on, Online / Degraded / Offline counters that open Clients filtered to what they
+count, the clients needing attention, live script runs and each group's roll-up.
+**Show** is the workspace controls, now a tab rather than a push because the
+Portal's Show tab sets the expectation that the controls live there. Phase 4's
+Monitoring and Alerts screens are natural further tabs.
 
-Visual parity comes free: use `getClientStatusColour()` / `StatusRgb()` and
-`COLOUR_PALETTE` from the SDK so tiles and script colours match the desktop
-exactly and cannot drift.
+Disconnecting is the round back button in the tab header (and a button at the
+foot of Show), because on a phone that is what back from the root means.
 
 ### 8.4 Capability-driven UI
 
@@ -757,119 +760,47 @@ ships a manual path, and this one will be used more often than you would expect.
 
 ---
 
-### 8.8 Visual language: mirror the Web UI, with native chrome
+### 8.8 Visual language: the ShowTrak Portal app's
 
-**Decided 2026-08-01, after seeing the first build.** The initial pass invented
-its own look — flat near-black, generic cards, a summary strip. It is legible,
-but it is a *different product* to the one on the desk, and that is the wrong
-trade for this app. An operator glancing between the ShowTrak desktop and their
-phone should not have to re-learn where anything is.
+**Revised 2026-11-02**, superseding "mirror the Web UI" (2026-08-01). Copying
+the Web UI's tiles, indigo gradient and vertical group rails made a phone that
+looked like a shrunken desk, and the full-colour status rows read as shouting.
+The app now shares its look with the ShowTrak Portal app (ShowTrakPortalApp), so
+someone carrying both sees one product:
 
-**The target: the workspace view reads as ShowTrak. The chrome reads as the
-platform.**
+- **Palette and background** from the Portal's `src/ui/theme.ts`: near-black with
+  two violet washes in dark mode, a lavender sweep in light mode, purple accent.
+  Dark or light **follows the system**, as the Portal app does
+  (`userInterfaceStyle: automatic`).
+- **Cards of rows** for every list: a translucent rounded card, hairline
+  dividers, a leading mark, title and muted subtitle, a chevron when it leads
+  somewhere. Uppercase muted section headings with an accent link at the right.
+- **Buttons, badges, the round back button, stat tiles and accent-bar cards** as
+  the Portal draws them; `MaterialCommunityIcons` throughout.
+- **One implementation for both platforms.** The SwiftUI settings form is gone:
+  the Show tab is built from the same components as everything else, so iOS and
+  Android match each other and the Portal app.
 
-What must come across from the Web UI, because these are what make it
-recognisable at a glance:
+**Status is ShowTrak Remote's own.** Online, degraded, offline and unassigned
+have one solid colour each per scheme (`Palette.Status`), used as dots, wording,
+timeline blocks and accent bars, never as a fill under text. A fill only reads on
+one background, and a list of twenty filled rows shouts every state at once,
+where the operator wants the one red row to stand out from nineteen calm ones.
+Each row still answers what the desk tile does: what it is when up, the reason
+when degraded, a ticking offline counter when down. On a tablet (768pt and up)
+the Clients tab becomes a grid of cards that also carry CPU and RAM bars.
 
-| Element | Web UI does | Remote must |
-| --- | --- | --- |
-| Background | `radial-gradient(circle at 50% 80%, #151232, #0c091c)` — a deep indigo, not black | Match it. It is the single strongest visual signature and the current flat `#101014` throws it away |
-| Layout | Clients grouped **under their group**, groups flowing across a column grid | Group the grid. A flat list of every entity loses the structure the operator built the workspace around |
-| Group label | Vertical bar down the left of each group (`writing-mode: vertical-rl`) | Keep the vertical label bar — it is unmistakably ShowTrak, and it costs almost no width |
-| Tile size | Fixed `220×100` (`244` compact) | Fixed, not stretchy. Uniform tiles are scannable; ragged ones are not |
-| Tile content | hostname + version (small) → nickname (bold) → status → IP → live area | Same order. Muscle memory is the whole point |
-| Live area | CPU and RAM progress bars when online; degraded warning text when degraded; offline-since counter when offline | Same three states. The offline counter especially — "how long has it been down" is the question being asked |
-| Tags | Tag badges replace the hostname line when a client carries any | Same substitution, same fixed tile height either way |
+**The Client Info panel keeps its content and order** (timeline, details, usage,
+USB, displays, network, applications), with each section drawn as a card of rows.
+The timeline still buckets a fixed hour into sixty blocks using the desktop's
+arithmetic, so a block sits at the same position on both screens.
 
-What stays native, because imitating it would be worse than matching it:
-
-- **Navigation** — the tab bar, headers, back gestures and screen transitions
-  stay platform-standard. A web-styled nav bar on a phone reads as a website in
-  a wrapper, which is exactly the impression to avoid.
-- **Controls** — buttons, switches, text fields, alerts, pickers, the pull-to-
-  refresh. These should feel like the OS.
-- **Sheets and modals** — native presentation, not a CSS overlay.
-- **Feedback** — haptics and the system alert, as now.
-
-**Use the real components, not lookalikes.** `@expo/ui/swift-ui` exposes actual
-SwiftUI views — `Form`, `Section`, `Toggle`, `Picker`, `LabeledContent`,
-`ContextMenu`, `ContentUnavailableView` — and Expo's router exposes the system
-header and blur. Where a screen is settings-shaped, it should BE a SwiftUI form,
-not a stack of custom views styled to resemble one: hand-rolled furniture is
-where an app stops feeling like it belongs on the device, and it is also more
-code to maintain than the thing it imitates.
-
-The specific wins taken:
-
-| Surface | Native thing used |
-| --- | --- |
-| Headers | `headerLargeTitle` + `headerBlurEffect` — large titles that collapse on scroll, content sliding under frosted chrome. The workspace opts out of the large title: a grid needs the height |
-| Navigation | A native stack, with the platform's own back gesture and transition |
-| Settings screen | A real SwiftUI `Form` with `Section`, system `Toggle` and segmented `Picker` |
-| Confirmations | The system alert, as before |
-
-**The transparent-header trap.** `headerTransparent` means content starts at
-y = 0, under the status bar. A `ScrollView` fixes itself with
-`contentInsetAdjustmentBehavior="automatic"`, but ONLY when it is the scroll view
-the navigator can see — anything laid out beside or above it gets no inset and
-renders under the clock. The workspace's tag filter hit exactly this. It is now a
-`stickyHeaderIndices` row inside the scroll view, which insets correctly and
-pins where it is wanted anyway; the fix and the feature are the same change.
-
-**The Client Info panel is a deliberate copy.** Every value in `src/ui/detail.tsx`
-and `src/ui/timeline.tsx` is lifted from ShowTrakServer's stylesheet and carries
-the selector it came from (`.status-timeline`, `.monitor-status-card`,
-`.bg-ghost`, `.progress`). The timeline buckets a fixed hour into sixty blocks
-using the desktop's own arithmetic, so a block sits at the same position on both
-screens. Anything less than that is not parity — it is a phone-flavoured
-interpretation the operator has to translate.
-
-Android keeps the shared components. Jetpack Compose equivalents exist in the
-same package, but they are a different API with different affordances, and one
-implementation pretending to cover both is how a screen ends up feeling wrong on
-both platforms.
-
-**A prerequisite this exposes.** The tile content above needs `IP`, `Vitals`
-(CPU/RAM), `LastSeen` and `DegradedWarnings`. The server already serialises all
-four onto the `/sdk` wire (`ToPublicClient`), but the SDK's `ClientView` is a
-deliberately narrow mirror and does not declare them. Widening it is additive and
-carries no server change — but it is SDK work, so it lands as a 1.3.0 release
-before the UI can use it.
-
-**Two layouts, not one.** The Web UI switches to a distinct mobile view under
-768px, and Remote switches at the same breakpoint for the same reasons — an
-operator who has seen the Web UI on their phone has already learned that layout.
-
-| | Tablet and above | Phone (<768px) |
-| --- | --- | --- |
-| Groups | Vertical label rail beside the tiles | Horizontal header above them |
-| Entities | Fixed 220×100 tiles flowing in rows | Full-width compact rows, one per line |
-| Tile detail | Hostname, IP, CPU/RAM bars | Name and state only — detail is one tap away |
-
-A column of 100pt cards on a phone means scrolling past four machines to see the
-fifth, and the question a phone is held to answer is "is anything wrong", not
-"what is the RAM figure on stage-left". The compact row keeps the parts that
-answer it: the status colour, the degradation reason, the offline counter.
-
-The one deliberate divergence is height. The Web UI's compact tile is 36px; the
-app uses its 48pt touch floor instead, because the browser tile is a mouse target
-and this is a thumb target in the dark.
-
-**A tag filter sits above both.** Tags are the operator's own cross-cutting
-collections — the one grouping that does not follow the group tree — so a chip
-strip pinned to the top of the workspace is the fastest route from a hundred
-machines to the four that matter. Counts come from the whole workspace rather
-than the filtered view, so they describe the tag rather than the filter. This is
-an addition to the Web UI, not a reproduction of it: it earns its place because a
-phone screen holds a fraction of what a desk monitor does.
-
-**Not a licence to reimplement Bootstrap.** The goal is that the workspace view
-is recognisable, not that the app is a pixel copy. Where the two conflict —
-touch targets, safe areas, one-handed reach, the stale banner — the phone wins,
-because a 220pt tile designed for a mouse is not the same object as one designed
-for a thumb in the dark.
-
----
+**The transparent-header trap, twice.** Headers are translucent, so content
+starts at y = 0. Under the native stack header iOS insets a scroll view itself
+(`contentInsetAdjustmentBehavior="automatic"`). Under the tab navigator's header,
+which is drawn in JavaScript, it does not: tab screens pass `underTabHeader` to
+`ScrollScreen` (or use `useTabHeaderInset`), which pads by the header height on
+both platforms and turns the automatic inset off.
 
 ## 9. Security model
 
@@ -941,7 +872,7 @@ No CI coverage gate, consistent with the other repos.
 | **1**     | ShowTrakServer-SDK-TS | 1.2.0 pairing + discovery types + identify; then 1.3.0 typed management API + `getCapabilities()`                                                                                         | Both flows exercised through the SDK's public API against a fake server. CI green, published.                                                                                                       |
 | **2**     | ShowTrakRemote        | Scaffolding + CI; **validate Metro resolves the SDK on day one**; discovery, manual entry, PIN + QR pairing, history, connect; live client grid                                           | A real phone discovers a real server, pairs both ways, and shows a live status grid that updates on server change.                                                                                  |
 | **3**     | ShowTrakRemote        | Show-time actions: scripts, events, WOL, identify, mode, alerts, save show; per-client sheet; groups + tags                                                                               | Every show-time capability in §1 is dispatchable and reports success/failure.                                                                                                                       |
-| **4**     | ShowTrakRemote        | Management: client edit + detail/history, groups, monitoring, FreeKiosk, alert rules; capability-driven UI                                                                                | Every management capability in §1 works, and each is correctly hidden or disabled per §8.4 across all permission/mode combinations.                                                                 |
+| **4** ✅  | ShowTrakRemote        | Management: client edit + detail/history, groups, monitoring, FreeKiosk, alert rules; capability-driven UI                                                                                | Every management capability in §1 works, and each is correctly hidden or disabled per §8.4 across all permission/mode combinations.                                                                 |
 | **5**     | ShowTrakRemote        | Foreground reconnect + stale banner, keep-awake, haptics, confirmations, permission-denied states, dark theme parity, demo mode                                                           | Survives the device matrix in §10.                                                                                                                                                                  |
 | **6**     | —                     | EAS Build, TestFlight, Play internal                                                                                                                                                      | Installed from a store track on a device that has never had a dev build.                                                                                                                            |
 

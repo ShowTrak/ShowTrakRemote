@@ -74,3 +74,25 @@ export function DescribeServer(server: {
   Parts.push(server.pinRequired ? 'PIN required' : 'No PIN');
   return Parts.join(' · ');
 }
+
+/**
+ * The stale banner's line when the connection has failed.
+ *
+ * Socket.IO's own errors ("websocket error", "xhr poll error", "timeout") are
+ * transport noise: they say which layer gave up, not what the operator can do.
+ * Those all mean the server could not be reached, so they say that. A reason
+ * the server itself gave ("Unauthorized", "Device revoked") is kept, because it
+ * points somewhere specific.
+ */
+export function ConnectionErrorMessage(message: string | null | undefined): string {
+  const Text = String(message || '').trim();
+  if (
+    !Text ||
+    /websocket error|xhr poll error|xhr post error|transport (error|close)|timeout|econnrefused|network|server error|parser error/i.test(
+      Text
+    )
+  ) {
+    return "Can't reach the server — showing last known state";
+  }
+  return `${Text} — showing last known state`;
+}

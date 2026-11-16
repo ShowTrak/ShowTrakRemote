@@ -16,12 +16,33 @@
 // exists — which is the only way this stays honest as the app grows.
 
 import type {
+  AlertRuleView,
+  MonitoringActionFavouriteView,
+  PublicSetting,
+  AuditLogPage,
+  AuditLogQuery,
   Capabilities,
   ClientDetail,
+  ClientHistorySeries,
+  ClientVariableView,
   ClientView,
+  ClientVitalsHistory,
+  DummyClientView,
+  FreeKioskCommandDef,
+  FreeKioskCapture,
+  FreeKioskCommandSummary,
+  FreeKioskMetricCatalog,
+  FreeKioskMetricSeries,
+  FreeKioskTerminalView,
   GroupView,
   HistorySample,
+  MonitoringActionSummary,
+  MonitorLiveLevelsSnapshot,
+  MonitoringMethodView,
+  MonitoringTargetView,
   NamedHistorySeries,
+  PendingAdoptionView,
+  ResultTuple,
   RpcResult,
   ScriptExecutionView,
   ScriptView,
@@ -45,6 +66,11 @@ export interface Controller {
   getScriptExecutions(): ScriptExecutionView[];
   getMode(): 'SHOW' | 'EDIT';
   getAlertsEnabled(): boolean;
+  /** Devices waiting for adoption. Optional: the demo has no network to discover them on. */
+  getPendingAdoption?(): PendingAdoptionView[];
+  getMonitoringFavourites?(): MonitoringActionFavouriteView[];
+  getAlertRules?(): AlertRuleView[];
+  getPublicSettings?(): PublicSetting[];
   getCapabilities(): Capabilities;
   getClientStatus(slug: string): ReturnType<typeof DeriveClientStatus> | undefined;
   getClientStatusColour(slug: string): string | undefined;
@@ -87,6 +113,50 @@ export interface Controller {
   getClientApplicationHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
   getClientUsbHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
   getClientDisplayHistory?(uuid: string): Promise<RpcResult<NamedHistorySeries[]>>;
+  getClientAudioHistory?(uuid: string): Promise<RpcResult<ClientHistorySeries[]>>;
+  getClientNetworkHistory?(uuid: string): Promise<RpcResult<ClientHistorySeries[]>>;
+  getClientStorageHistory?(uuid: string): Promise<RpcResult<ClientHistorySeries[]>>;
+  getClientSystemCheckHistory?(uuid: string): Promise<RpcResult<ClientHistorySeries[]>>;
+  getClientVitalsHistory?(uuid: string): Promise<RpcResult<ClientVitalsHistory>>;
+  getClientVariables?(uuid: string): Promise<RpcResult<ClientVariableView[]>>;
+
+  // The other entity kinds' views, and the audit log every kind has a slice of.
+  getMonitoringTarget?(targetId: number): Promise<RpcResult<MonitoringTargetView | null>>;
+  getMonitoringCheckHistory?(checkId: number): Promise<RpcResult<HistorySample[]>>;
+  getMonitoringMethods?(): Promise<RpcResult<MonitoringMethodView[]>>;
+  getDummyClient?(uuid: string): Promise<RpcResult<DummyClientView | null>>;
+  getDummyClientHistory?(uuid: string): Promise<RpcResult<HistorySample[]>>;
+  getFreeKioskTerminal?(uuid: string): Promise<RpcResult<FreeKioskTerminalView | null>>;
+  getFreeKioskMetrics?(): Promise<RpcResult<FreeKioskMetricCatalog | null>>;
+  getFreeKioskCommands?(): Promise<RpcResult<FreeKioskCommandDef[]>>;
+  getFreeKioskHistory?(uuid: string): Promise<RpcResult<FreeKioskMetricSeries[]>>;
+  getAuditLog?(query: AuditLogQuery): Promise<RpcResult<AuditLogPage>>;
+
+  runMonitoringAction?(
+    targetIds: number[],
+    method: string,
+    actionId: string,
+    params?: Record<string, unknown>,
+    checkIds?: number[] | null
+  ): Promise<RpcResult<ResultTuple<MonitoringActionSummary>>>;
+  freeKioskCommand?(
+    uuids: string[],
+    commandId: string,
+    args?: Record<string, unknown>
+  ): Promise<RpcResult<ResultTuple<FreeKioskCommandSummary>>>;
+  freeKioskRunNow?(uuids: string[]): Promise<RpcResult<ResultTuple>>;
+  freeKioskCaptureScreenshot?(uuid: string): Promise<RpcResult<ResultTuple<FreeKioskCapture>>>;
+
+  /**
+   * The management bridge itself, for the editors. Every channel the server's
+   * remote allowlist names, gated there by mode and permission.
+   */
+  rpc?(channel: string, args?: unknown[]): Promise<RpcResult<unknown>>;
+
+  // Live audio meters for a monitor, streamed while open.
+  openLiveLevels?(targetId: number): Promise<RpcResult<MonitorLiveLevelsSnapshot>>;
+  closeLiveLevels?(): void;
+  on?(event: 'liveLevels', listener: (snapshot: MonitorLiveLevelsSnapshot) => void): () => void;
 }
 
 // A workspace with enough variety that every visual state has something to show:
@@ -117,7 +187,7 @@ function DemoClients(): ClientView[] {
       GroupID: 2,
       IP: '10.0.4.21',
       Degraded: true,
-      DegradedWarnings: ['Critical USB device missing'],
+      DegradedWarnings: ['Missing USB Device'],
       Vitals: DemoVitals(88, 79.2),
     }),
     Entity({
@@ -204,7 +274,7 @@ function Entity(overrides: Partial<ClientView> & { Slug: string }): ClientView {
     DegradedWarnings: [],
     Nickname: null,
     Hostname: null,
-    OperatingSystem: 'Windows 11',
+    OperatingSystem: 'Windows',
     VersionLabel: '3.18.0',
     GroupID: null,
     Online: true,
@@ -243,12 +313,41 @@ const DEMO_TAGS: TagView[] = [
   },
 ] as unknown as TagView[];
 
+// Shaped like the server's catalogue, so demo mode exercises the same targeting
+// and confirmation rules a real workspace does: Reboot asks loudly, and Launch
+// Playback is whitelisted to Front of House, so it only appears there.
+const DemoScript = (Script: ScriptView): ScriptView => ({
+  CompatiblePlatforms: ['Windows', 'macOS', 'Linux'],
+  isEnabled: true,
+  Whitelist: null,
+  Confirmation: false,
+  ConfirmationLevel: 'None',
+  ...Script,
+});
+
 const DEMO_SCRIPTS: ScriptView[] = [
-  { ID: 'reboot', Name: 'Reboot', ColourIndex: 0 },
-  { ID: 'launch-playback', Name: 'Launch Playback', ColourIndex: 3 },
-  { ID: 'kill-playback', Name: 'Kill Playback', ColourIndex: 1 },
-  { ID: 'clear-cache', Name: 'Clear Cache', ColourIndex: 6 },
-] as unknown as ScriptView[];
+  DemoScript({
+    ID: 'reboot',
+    Name: 'Reboot',
+    Colour: 0,
+    Confirmation: true,
+    ConfirmationLevel: 'Critical',
+  }),
+  DemoScript({
+    ID: 'launch-playback',
+    Name: 'Launch Playback',
+    Colour: 3,
+    Whitelist: { Workspace: false, Groups: [1], Clients: [], Tags: [] },
+  }),
+  DemoScript({
+    ID: 'kill-playback',
+    Name: 'Kill Playback',
+    Colour: 1,
+    Confirmation: true,
+    ConfirmationLevel: 'Standard',
+  }),
+  DemoScript({ ID: 'clear-cache', Name: 'Clear Cache', Colour: 6 }),
+];
 
 /**
  * Build a demo controller.
@@ -321,8 +420,10 @@ export function CreateDemoController(onChange: () => void): Controller {
       groupManagement: Mode === 'EDIT',
       monitoringManagement: Mode === 'EDIT',
       alertManagement: Mode === 'EDIT',
+      monitoringActions: true,
       identify: true,
       scripts: true,
+      remoteScripts: true,
       wol: true,
     }),
     getClientStatus: (slug) => {
@@ -433,7 +534,9 @@ export function CreateDemoController(onChange: () => void): Controller {
       monitoringManagement: Mode === 'EDIT',
       alertManagement: Mode === 'EDIT',
       identify: true,
+      monitoringActions: true,
       scripts: true,
+      remoteScripts: true,
       wol: true,
     }),
   };

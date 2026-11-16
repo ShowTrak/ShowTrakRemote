@@ -30,12 +30,21 @@ const ALL_ON = {
 const NONE_ON = { ...ALL_ON, identify: false, scripts: false, wol: false };
 
 function Entity(slug, overrides = {}) {
-  return { Type: 'client', UUID: `uuid-${slug}`, Slug: slug, Online: true, ...overrides };
+  return {
+    Type: 'client',
+    UUID: `uuid-${slug}`,
+    Slug: slug,
+    OperatingSystem: 'Windows',
+    Online: true,
+    ...overrides,
+  };
 }
 
+const PLATFORMS = ['Windows', 'macOS', 'Linux'];
+
 const SCRIPTS = [
-  { ID: 'reboot', Name: 'Reboot', Colour: 0, Confirmation: true },
-  { ID: 'ping', Name: 'Ping', Colour: 4 },
+  { ID: 'reboot', Name: 'Reboot', Colour: 0, Confirmation: true, CompatiblePlatforms: PLATFORMS },
+  { ID: 'ping', Name: 'Ping', Colour: 4, CompatiblePlatforms: PLATFORMS },
 ];
 
 function Build(clients, selectedSlugs, capabilities = ALL_ON) {
@@ -45,6 +54,7 @@ function Build(clients, selectedSlugs, capabilities = ALL_ON) {
   return BuildActions({
     summary: SummariseSelection(clients, Selected),
     scripts: SCRIPTS,
+    tags: [],
     capabilities,
     hasSelection: Selected.size > 0,
     allSelected: Selected.size === clients.length,
@@ -166,6 +176,7 @@ test('a single client is confirmed by name, not by a count', () => {
   const [Reboot] = BuildScriptActions({
     clients: [Entity('foh', { Nickname: 'FOH Playback' })],
     scripts: SCRIPTS,
+    tags: [],
     capabilities: ALL_ON,
   });
   assert.match(Reboot.confirm, /on FOH Playback\?$/);
@@ -175,6 +186,7 @@ test('a nameless client falls back to its hostname, then its slug', () => {
   const ByHost = BuildScriptActions({
     clients: [Entity('foh', { Hostname: 'FOH-PC-01' })],
     scripts: SCRIPTS,
+    tags: [],
     capabilities: ALL_ON,
   });
   assert.match(ByHost[0].confirm, /on FOH-PC-01\?$/);
@@ -182,6 +194,7 @@ test('a nameless client falls back to its hostname, then its slug', () => {
   const BySlug = BuildScriptActions({
     clients: [Entity('foh')],
     scripts: SCRIPTS,
+    tags: [],
     capabilities: ALL_ON,
   });
   assert.match(BySlug[0].confirm, /on foh\?$/);
@@ -191,6 +204,7 @@ test('several clients are confirmed by count', () => {
   const [Reboot] = BuildScriptActions({
     clients: [Entity('a'), Entity('b')],
     scripts: SCRIPTS,
+    tags: [],
     capabilities: ALL_ON,
   });
   assert.match(Reboot.confirm, /on 2 clients\?$/);
@@ -198,10 +212,18 @@ test('several clients are confirmed by count', () => {
 
 test('no scripts without the permission, and none for nothing', () => {
   assert.deepEqual(
-    BuildScriptActions({ clients: [Entity('a')], scripts: SCRIPTS, capabilities: NONE_ON }),
+    BuildScriptActions({
+      clients: [Entity('a')],
+      scripts: SCRIPTS,
+      tags: [],
+      capabilities: NONE_ON,
+    }),
     []
   );
-  assert.deepEqual(BuildScriptActions({ clients: [], scripts: SCRIPTS, capabilities: ALL_ON }), []);
+  assert.deepEqual(
+    BuildScriptActions({ clients: [], scripts: SCRIPTS, tags: [], capabilities: ALL_ON }),
+    []
+  );
 });
 
 test('the workspace sheet and the client panel produce the same script entries', () => {
@@ -211,6 +233,7 @@ test('the workspace sheet and the client panel produce the same script entries',
   const Panel = BuildScriptActions({
     clients: [Client],
     scripts: SCRIPTS,
+    tags: [],
     capabilities: ALL_ON,
   });
   const Sheet = Build([Client], ['a']).filter((Action) => Action.key.startsWith('script:'));
@@ -227,9 +250,95 @@ test('actions address entities by slug, falling back to UUID', () => {
   const Bare = BuildActions({
     summary: SummariseSelection(Clients, new Set(['uuid-bare'])),
     scripts: [],
+    tags: [],
     capabilities: ALL_ON,
     hasSelection: true,
     allSelected: false,
   });
   assert.deepEqual(Bare.find((Action) => Action.key === 'wol').kind.targets, ['uuid-bare']);
+});
+
+// --- Script targeting (the desk's rules, via the SDK) -------------------------
+
+function Targeting(clients, scripts, tags = []) {
+  return BuildScriptActions({ clients, scripts, tags, capabilities: ALL_ON });
+}
+
+test('a script is offered only on clients whose OS it supports, and runs on those', () => {
+  const Clients = [Entity('win'), Entity('mac', { OperatingSystem: 'macOS' })];
+  const [WindowsOnly] = Targeting(Clients, [
+    { ID: 'bat', Name: 'Batch', CompatiblePlatforms: ['Windows'] },
+  ]);
+  assert.deepEqual(WindowsOnly.kind.targets, ['win']);
+  assert.deepEqual(
+    Targeting(
+      [Entity('mac', { OperatingSystem: 'macOS' })],
+      [{ ID: 'bat', Name: 'Batch', CompatiblePlatforms: ['Windows'] }]
+    ),
+    []
+  );
+});
+
+test('a disabled script is never offered', () => {
+  assert.deepEqual(
+    Targeting(
+      [Entity('a')],
+      [{ ID: 'off', Name: 'Off', CompatiblePlatforms: PLATFORMS, isEnabled: false }]
+    ),
+    []
+  );
+});
+
+test('a whitelist narrows the targets, including through a tag', () => {
+  const Clients = [Entity('foh', { GroupID: 1 }), Entity('stage', { GroupID: 2 })];
+  const ByGroup = {
+    ID: 'go',
+    Name: 'Go',
+    CompatiblePlatforms: PLATFORMS,
+    Whitelist: { Workspace: false, Groups: [1], Clients: [] },
+  };
+  assert.deepEqual(Targeting(Clients, [ByGroup])[0].kind.targets, ['foh']);
+
+  const ByTag = { ...ByGroup, Whitelist: { Workspace: false, Groups: [], Clients: [], Tags: [7] } };
+  const Tags = [{ TagID: 7, Slug: 'stage', Scope: { Workspace: false, Groups: [2], Clients: [] } }];
+  assert.deepEqual(Targeting(Clients, [ByTag], Tags)[0].kind.targets, ['stage']);
+});
+
+test('the confirmation counts only the clients the script will run on', () => {
+  const Clients = [Entity('a'), Entity('b'), Entity('m', { OperatingSystem: 'macOS' })];
+  const [Reboot] = Targeting(Clients, [{ ...SCRIPTS[0], CompatiblePlatforms: ['Windows'] }]);
+  assert.match(Reboot.confirm, /on 2 clients\?$/);
+});
+
+test('a Critical script is flagged and names every target', () => {
+  const Critical = { ...SCRIPTS[0], ConfirmationLevel: 'Critical' };
+  const [Several] = Targeting(
+    [Entity('a', { Nickname: 'Alpha' }), Entity('b', { Hostname: 'BRAVO-PC' })],
+    [Critical]
+  );
+  assert.equal(Several.critical, true);
+  assert.match(Several.confirm, /on 2 clients\?\n\nAlpha\nBRAVO-PC$/);
+
+  const [One] = Targeting([Entity('a', { Nickname: 'Alpha' })], [Critical]);
+  assert.equal(One.critical, true);
+  assert.match(One.confirm, /on Alpha\?$/);
+});
+
+test('a Standard level asks, None does not, whatever the boolean says', () => {
+  const [Standard, None] = Targeting(
+    [Entity('a')],
+    [
+      { ID: 's', Name: 'S', CompatiblePlatforms: PLATFORMS, ConfirmationLevel: 'Standard' },
+      {
+        ID: 'n',
+        Name: 'N',
+        CompatiblePlatforms: PLATFORMS,
+        Confirmation: true,
+        ConfirmationLevel: 'None',
+      },
+    ]
+  );
+  assert.ok(Standard.confirm);
+  assert.equal(Standard.critical, undefined);
+  assert.equal(None.confirm, undefined);
 });

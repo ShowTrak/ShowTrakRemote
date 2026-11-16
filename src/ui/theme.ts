@@ -1,106 +1,122 @@
-// Visual language.
+// Visual language, shared with the ShowTrak Portal app (ShowTrakPortalApp's
+// src/ui/theme.ts) rather than invented, so someone who carries both apps sees
+// one product: the same near-black with violet washes, the same cards, the same
+// accent. Dark or light follows the system setting, as the Portal app does.
 //
-// The workspace view mirrors the ShowTrak Web UI; the chrome around it stays
-// native (see PLAN.md §8.8). An operator glancing between the desk and their
-// phone should not have to re-learn where anything is — so the values below are
-// taken from the Web UI's stylesheet rather than invented, and the ones that
-// came from there are marked with their source.
-//
-// The STATUS colours are NOT defined here. They come from the SDK, which mirrors
-// the exact rgba() values the desktop paints its tiles with. A second palette
-// here would drift the first time either side changed a shade.
+// What is ShowTrak Remote's own is the STATUS language. Online, degraded,
+// offline and unassigned are the colours an operator reads from across a room,
+// so they are defined once per scheme here and every surface that shows a
+// status reads them from the palette. They are solid colours used as dots,
+// accents and tinted badges, never as a fill under text, which is what lets the
+// same four hues work on a dark and a light background alike.
 
-/**
- * The background gradient — the Web UI's, verbatim.
- *
- * A deep indigo radial, and the single most recognisable thing about a ShowTrak
- * screen. Drawn with React Native's `experimental_backgroundImage`, which takes
- * CSS gradient syntax, rather than a gradient library: it means this is the
- * SAME declaration the stylesheet carries instead of an approximation, and it
- * needs no native module (one fewer thing to break a build, and one fewer
- * rebuild when a dependency is added late).
- *
- * `experimental_` is React Native's marker, not a statement about stability
- * here; if the prop is ever renamed, this one constant moves.
- */
-export const BackgroundGradient = 'radial-gradient(circle at 50% 80%, #151232 0%, #0c091c 100%)';
+import { createContext, useContext } from 'react';
+import { useColorScheme } from 'react-native';
+import type { ClientStatus } from '@showtrak/server-sdk';
 
-export const Colours = {
-  // Fallback for anything drawn before the gradient mounts, and the base the
-  // gradient is layered over.
-  Background: '#0c091c',
+export type Scheme = 'dark' | 'light';
 
-  // Web UI tiles and panels sit on translucent white over the gradient rather
-  // than on opaque greys, which is what stops the page looking like a stack of
-  // separate boxes. Reproduced with rgba rather than flattened hex so the
-  // gradient still shows through.
-  Surface: 'rgba(255, 255, 255, 0.06)',
-  SurfaceRaised: 'rgba(255, 255, 255, 0.1)',
-  SurfacePressed: 'rgba(255, 255, 255, 0.16)',
-  Border: 'rgba(255, 255, 255, 0.12)',
+export type Palette = {
+  scheme: Scheme;
+  Background: string;
+  /** Translucent card over the background. */
+  Surface: string;
+  SurfaceRaised: string;
+  SurfacePressed: string;
+  Border: string;
+  Text: string;
+  TextMuted: string;
+  TextFaint: string;
+  Accent: string;
+  AccentSoft: string;
+  AccentText: string;
+  Success: string;
+  Warning: string;
+  Danger: string;
+  Info: string;
+  Input: string;
+  /** Header and tab bar. */
+  Tab: string;
+  /** Sheets and floating panels, which sit above cards and need to be opaque. */
+  Sheet: string;
+  /** The track under a meter or timeline. */
+  Track: string;
+  Status: Record<ClientStatus, string>;
+  /** SHOW is live and hands off; EDIT has the workspace open. */
+  Mode: { SHOW: string; EDIT: string };
+};
 
-  Text: '#ffffff',
-  TextMuted: 'rgba(255, 255, 255, 0.66)',
+export const Dark: Palette = {
+  scheme: 'dark',
+  Background: '#0b0d10',
+  Surface: 'rgba(255, 255, 255, 0.05)',
+  SurfaceRaised: '#181c24',
+  SurfacePressed: 'rgba(255, 255, 255, 0.12)',
+  Border: 'rgba(255, 255, 255, 0.10)',
+  Text: '#f3f4f6',
+  TextMuted: '#8a939b',
   TextFaint: 'rgba(255, 255, 255, 0.38)',
-
-  Accent: '#3498db',
+  Accent: '#883ae1',
+  AccentSoft: 'rgba(147, 51, 234, 0.18)',
   AccentText: '#ffffff',
+  Success: '#22c55e',
+  Warning: '#eab308',
+  Danger: '#ef4444',
+  Info: '#3b82f6',
+  Input: 'rgba(255, 255, 255, 0.06)',
+  Tab: 'rgba(11, 13, 16, 0.94)',
+  Sheet: '#14171d',
+  Track: 'rgba(255, 255, 255, 0.08)',
+  Status: { ONLINE: '#22c55e', DEGRADED: '#f97316', OFFLINE: '#ef4444', IDLE: '#8a939b' },
+  Mode: { SHOW: '#22c55e', EDIT: '#f97316' },
+};
 
-  // The two states that must never be mistaken for each other at a glance:
-  // SHOW mode (live, hands off) and a destructive action.
-  Show: '#2ecc71',
-  Edit: '#e67e22',
-  Danger: '#e74c3c',
-  Warning: '#ffc107',
-} as const;
+export const Light: Palette = {
+  scheme: 'light',
+  Background: '#e8e8ec',
+  Surface: 'rgba(255, 255, 255, 0.72)',
+  SurfaceRaised: '#ffffff',
+  SurfacePressed: 'rgba(0, 0, 0, 0.08)',
+  Border: 'rgba(0, 0, 0, 0.12)',
+  Text: '#111419',
+  TextMuted: '#5b636b',
+  TextFaint: 'rgba(0, 0, 0, 0.38)',
+  Accent: '#7c3aed',
+  AccentSoft: 'rgba(147, 51, 234, 0.12)',
+  AccentText: '#ffffff',
+  Success: '#16a34a',
+  Warning: '#ca8a04',
+  Danger: '#dc2626',
+  Info: '#2563eb',
+  Input: 'rgba(0, 0, 0, 0.04)',
+  Tab: 'rgba(232, 232, 236, 0.96)',
+  Sheet: '#f4f4f6',
+  Track: 'rgba(0, 0, 0, 0.08)',
+  Status: { ONLINE: '#16a34a', DEGRADED: '#ea580c', OFFLINE: '#dc2626', IDLE: '#5b636b' },
+  Mode: { SHOW: '#16a34a', EDIT: '#ea580c' },
+};
 
-/**
- * Client tile geometry, from the Web UI's `--tile-*` custom properties.
- *
- * Fixed rather than stretchy on purpose: uniform tiles are scannable in a way
- * that ragged ones are not, and the desktop's tile is a known size the operator
- * has already learned. The phone widths are the desktop's, floored so two still
- * fit side by side on a narrow handset.
- */
-export const Tile = {
-  Width: 220, // --tile-expanded-width
-  Height: 100, // --tile-expanded-height
-  StatusHeight: 20, // --tile-status-height
-  NameFontSize: 16, // --tile-name-font-size: 1rem
-  HostnameFontSize: 11.5, // --tile-hostname-font-size: 0.72rem
-} as const;
+/** The Portal's page gradient (dark): two violet washes over near-black. */
+export const DarkGradient =
+  'radial-gradient(ellipse 1200px 600px at 0% 0%, rgba(76, 29, 149, 0.18), transparent 60%), radial-gradient(ellipse 1000px 500px at 100% 0%, rgba(162, 28, 175, 0.1), transparent 60%)';
+export const LightGradient = 'linear-gradient(135deg, #e8e8ec, #ddd6fe 40%, #e8e8ec)';
 
-/** Width of the vertical group label bar. Web UI: `.GROUP_TITLE_CLICKABLE`. */
-export const GroupLabelWidth = 30;
+export const ThemeContext = createContext<Palette>(Dark);
 
-// 44pt is Apple's minimum touch target and Android's is 48dp. Show work is done
-// while moving, in the dark, so the floor is the larger of the two. This is one
-// of the places the phone deliberately overrides the desktop: a 220pt tile
-// designed for a mouse is not the same object as one designed for a thumb.
-export const MinTouchTarget = 48;
+export function useTheme(): Palette {
+  return useContext(ThemeContext);
+}
 
-/**
- * The width below which the app uses the Web UI's MOBILE layout rather than its
- * desktop one — the same 768px the stylesheet's `@media` query uses.
- *
- * Matching the breakpoint matters more than the number itself: an operator who
- * has seen the Web UI on their phone has already learned that layout, and a
- * tablet that reflows at a different point to the browser on the same device is
- * a needless difference to explain.
- */
-export const PhoneBreakpoint = 768;
+/** The palette for the system's current appearance. */
+export function useSystemPalette(): Palette {
+  return useColorScheme() === 'light' ? Light : Dark;
+}
 
-/**
- * Compact row geometry, from the Web UI's `body.compact-mode` tile.
- *
- * The stylesheet uses 36px. This uses the app's touch-target floor instead: the
- * browser tile is a mouse target and this is a thumb target, and 36pt in the
- * dark at the side of a stage is the one place matching the desktop exactly
- * would be the wrong call.
- */
-export const CompactRow = {
-  Height: MinTouchTarget,
-} as const;
+/** A colour at a given opacity, for tinted badges and soft fills. `#rrggbb` only. */
+export function Tint(hex: string, alpha: number): string {
+  const Byte = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+  return `${hex}${Byte.toString(16).padStart(2, '0')}`;
+}
 
 export const Spacing = {
   Tight: 4,
@@ -108,42 +124,27 @@ export const Spacing = {
   Medium: 12,
   Large: 16,
   XLarge: 24,
+  XXLarge: 32,
 } as const;
 
-export const Radius = {
-  Small: 6,
-  Medium: 10,
-  Large: 18,
-} as const;
+export const Radius = { Small: 6, Medium: 10, Large: 16, Pill: 999 } as const;
 
 export const FontSize = {
   Caption: 12,
+  Small: 13,
   Body: 15,
-  Title: 18,
+  Title: 17,
   Heading: 22,
-  Display: 30,
+  Display: 28,
 } as const;
 
+// 44pt is Apple's minimum touch target and Android's is 48dp. Show work is done
+// while moving, in the dark, so the floor is the larger of the two.
+export const MinTouchTarget = 48;
+
 /**
- * Overrides layered onto expo-router's DarkTheme.
- *
- * Supplying a theme is not optional dressing. The navigator paints its own card
- * background behind every screen, defaulting to a LIGHT grey — so making screen
- * content transparent to reveal the gradient just reveals that instead, giving
- * white text on near-white. The navigator has to be told the surface is dark and
- * see-through before anything below it is visible at all.
- *
- * Built by spreading expo-router's own DarkTheme rather than hand-writing the
- * whole object: as of SDK 56 expo-router no longer accepts a react-navigation
- * theme (it throws at bundle time), and its Theme shape carries font entries
- * that are tedious to restate and easy to get wrong.
+ * The width from which the Clients tab lays clients out as a grid of cards
+ * rather than one list: the same 768 the ShowTrak Web UI switches at, so a
+ * tablet reflows at the point an operator has already seen it reflow.
  */
-export const NavigationColours = {
-  // Transparent so the gradient painted behind the navigator shows through.
-  background: 'transparent',
-  card: 'rgba(12, 9, 28, 0.92)',
-  text: Colours.Text,
-  border: Colours.Border,
-  primary: Colours.Accent,
-  notification: Colours.Danger,
-} as const;
+export const WideBreakpoint = 768;

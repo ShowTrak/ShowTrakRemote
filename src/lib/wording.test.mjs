@@ -10,7 +10,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DescribeServer, PairFailureMessage, RelativeTime } from '../../dist-test/wording.js';
+import {
+  ConnectionErrorMessage,
+  DescribeServer,
+  PairFailureMessage,
+  RelativeTime,
+} from '../../dist-test/wording.js';
 
 test('no failure means no message at all', () => {
   // An empty string would render an empty red card; null renders nothing.
@@ -80,4 +85,12 @@ test('a server description leads with the address and states the PIN up front', 
     DescribeServer({ host: '10.0.0.9', port: 3000, pinRequired: false }),
     '10.0.0.9:3000 · No PIN'
   );
+});
+
+test('a transport error reads as an unreachable server, not as socket jargon', () => {
+  for (const Raw of ['websocket error', 'xhr poll error', 'timeout', '', null]) {
+    assert.equal(ConnectionErrorMessage(Raw), "Can't reach the server — showing last known state");
+  }
+  // A reason the server gave points somewhere, so it is kept.
+  assert.equal(ConnectionErrorMessage('Unauthorized'), 'Unauthorized — showing last known state');
 });

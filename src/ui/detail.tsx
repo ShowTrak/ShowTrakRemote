@@ -1,192 +1,180 @@
-// The Client Info panel's building blocks.
+// The client panel's building blocks, as rows inside a ListCard.
 //
-// The desktop modal is built from four repeated shapes, and reproducing them
-// here is what makes the phone screen read as the same panel rather than as a
-// mobile summary of it. Each carries the selector it came from:
+// The desktop's Client Info modal has three repeated shapes, and the phone keeps
+// all three so the panel carries the same information in the same order — only
+// drawn in the Portal app's list language:
 //
-//   .bg-ghost-light  the section heading bar   rgba(255,255,255,0.1)
-//   .bg-ghost        a row card                rgba(255,255,255,0.03)
-//   .form-floating   a labelled read-only value
-//   .progress        a 3px usage meter
+//   InfoRow   a labelled read-only value (the modal's .form-floating input)
+//   ItemRow   one USB device, display, interface or application
+//   Meter     a usage bar with its figure
 //
-// Everything here is read-only, like the modal it mirrors. Editing a client
-// happens at the desk; this is the panel you open to find out what is wrong.
+// Everything here is read-only, like the modal it mirrors.
 
-import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colours, FontSize, Spacing } from './theme';
+import { FontSize, MinTouchTarget, Spacing, useTheme } from './theme';
 
-/** The `.bg-ghost-light` heading bar that introduces each section. */
-export function PanelHeading({ children }: { children: ReactNode }) {
-  return (
-    <View style={Styles.Heading}>
-      <Text style={Styles.HeadingText}>{children}</Text>
-    </View>
+function Divider({ last }: { last: boolean }) {
+  const T = useTheme();
+  return last ? null : (
+    <View style={[Styles.Divider, { backgroundColor: T.Border }]} importantForAccessibility="no" />
   );
 }
 
-/** The `.bg-ghost` card each inventory row sits in. */
-export function GhostCard({ children }: { children: ReactNode }) {
-  return <View style={Styles.Ghost}>{children}</View>;
+/**
+ * A labelled value. Label above, value below, rather than label-left
+ * value-right: the values here are hostnames, UUIDs and MAC lists that a
+ * right-aligned column truncates into uselessness on a narrow screen.
+ *
+ * Selectable, because half of why anyone opens this panel is to copy an address
+ * into something else.
+ */
+export function InfoRow({
+  label,
+  value,
+  last = false,
+}: {
+  label: string;
+  value?: string | null;
+  last?: boolean;
+}) {
+  const T = useTheme();
+  // Omitted rather than blank: a row reading "MAC address —" on an entity that
+  // never had one is a question, not information.
+  if (!value) return null;
+  return (
+    <>
+      <View style={Styles.Info}>
+        <Text style={[Styles.InfoLabel, { color: T.TextMuted }]}>{label}</Text>
+        <Text style={[Styles.InfoValue, { color: T.Text }]} selectable>
+          {value}
+        </Text>
+      </View>
+      <Divider last={last} />
+    </>
+  );
 }
 
-/**
- * One inventory row: a title, an optional subtitle, and an optional state.
- *
- * Used for USB devices, displays, interfaces and applications — the desktop
- * draws all four the same way, and so does this.
- */
-export function GhostRow({
+/** One inventory row: a title, an optional subtitle, and an optional state. */
+export function ItemRow({
   title,
   subtitle,
   state,
   tone,
+  last = false,
 }: {
   title: string;
   subtitle?: string | null;
   state?: string | null;
   tone?: 'ok' | 'warn' | 'bad';
+  last?: boolean;
 }) {
+  const T = useTheme();
+  const ToneColour =
+    tone === 'bad'
+      ? T.Status.OFFLINE
+      : tone === 'warn'
+        ? T.Status.DEGRADED
+        : tone === 'ok'
+          ? T.Status.ONLINE
+          : T.TextMuted;
   return (
-    <GhostCard>
-      <View style={Styles.GhostHeader}>
-        <Text style={Styles.GhostTitle} numberOfLines={2}>
-          {title}
-        </Text>
-        {state ? (
-          <Text
-            style={[
-              Styles.GhostState,
-              tone === 'warn' && Styles.ToneWarn,
-              tone === 'bad' && Styles.ToneBad,
-              tone === 'ok' && Styles.ToneOk,
-            ]}
-          >
-            {state}
+    <>
+      <View style={Styles.Item}>
+        <View style={Styles.ItemBody}>
+          <Text style={[Styles.ItemTitle, { color: T.Text }]} numberOfLines={2}>
+            {title}
           </Text>
-        ) : null}
+          {subtitle ? (
+            <Text style={[Styles.ItemSub, { color: T.TextMuted }]} numberOfLines={4} selectable>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {state ? <Text style={[Styles.ItemState, { color: ToneColour }]}>{state}</Text> : null}
       </View>
-      {subtitle ? (
-        <Text style={Styles.GhostSub} numberOfLines={2} selectable>
-          {subtitle}
-        </Text>
-      ) : null}
-    </GhostCard>
+      <Divider last={last} />
+    </>
   );
 }
 
-/**
- * A labelled value — the desktop's read-only `.form-floating` input.
- *
- * Label above, value below, rather than the phone convention of label-left
- * value-right. Two reasons: it matches the modal, and the values here are
- * hostnames, UUIDs and MAC lists that a right-aligned column truncates into
- * uselessness on a narrow screen.
- *
- * Selectable, because half of why anyone opens this panel is to copy an address
- * into something else. The desktop has a copy button per field; long-press to
- * select is the platform's own version of that.
- */
-export function Field({ label, value }: { label: string; value?: string | null }) {
-  // Omitted rather than blank: a row reading "MAC address —" on an entity that
-  // never had one is a question, not information.
-  if (!value) return null;
-  return (
-    <View style={Styles.Field}>
-      <Text style={Styles.FieldLabel}>{label}</Text>
-      <Text style={Styles.FieldValue} selectable>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-/** A CPU or RAM meter — the desktop's 3px `.progress` with its label row above. */
+/** A usage meter: label and figure above, a bar below. */
 export function Meter({
   label,
   value,
   percent,
+  last = false,
 }: {
   label: string;
   value: string;
   percent: number;
+  last?: boolean;
 }) {
+  const T = useTheme();
   const Clamped = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0));
+  // Past 90% a bar is a warning, not a figure; it says so in colour.
+  const Fill = Clamped >= 90 ? T.Status.OFFLINE : Clamped >= 75 ? T.Status.DEGRADED : T.Accent;
   return (
-    <View style={Styles.Meter}>
-      <View style={Styles.MeterRow}>
-        <Text style={Styles.MeterLabel}>{label}</Text>
-        <Text style={Styles.MeterValue}>{value}</Text>
+    <>
+      <View style={Styles.Meter}>
+        <View style={Styles.MeterRow}>
+          <Text style={[Styles.MeterLabel, { color: T.Text }]}>{label}</Text>
+          <Text style={[Styles.MeterValue, { color: T.TextMuted }]}>{value}</Text>
+        </View>
+        <View style={[Styles.MeterTrack, { backgroundColor: T.Track }]}>
+          <View style={[Styles.MeterFill, { width: `${Clamped}%`, backgroundColor: Fill }]} />
+        </View>
       </View>
-      <View style={Styles.MeterTrack}>
-        <View style={[Styles.MeterFill, { width: `${Clamped}%` }]} />
-      </View>
-    </View>
+      <Divider last={last} />
+    </>
   );
 }
 
 const Styles = StyleSheet.create({
-  Heading: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)', // .bg-ghost-light
-    borderRadius: 8, // .rounded-3
-    padding: Spacing.Small, // .p-2
+  Divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: Spacing.Large,
   },
-  HeadingText: {
-    color: Colours.Text,
-    fontSize: 16, // h6
-    fontWeight: '600',
-  },
-  Ghost: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)', // .bg-ghost
-    borderRadius: 8,
-    padding: Spacing.Small,
+  Info: {
+    paddingHorizontal: Spacing.Large,
+    paddingVertical: Spacing.Medium - 2,
     gap: 2,
   },
-  GhostHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.Small,
-  },
-  GhostTitle: {
-    flex: 1,
-    color: Colours.Text,
-    fontSize: 16, // h6
-    fontWeight: '600',
-  },
-  GhostState: {
-    flexShrink: 0,
-    color: Colours.TextMuted,
+  InfoLabel: {
     fontSize: FontSize.Caption,
-    fontWeight: '700',
-  },
-  ToneOk: {
-    color: 'rgba(38, 214, 44, 0.98)',
-  },
-  ToneWarn: {
-    color: 'rgba(255, 149, 0, 0.98)',
-  },
-  ToneBad: {
-    color: 'rgba(224, 36, 36, 0.98)',
-  },
-  GhostSub: {
-    color: Colours.TextMuted,
-    fontSize: 10, // .text-sm
-  },
-  Field: {
-    gap: 1,
-  },
-  FieldLabel: {
-    color: Colours.TextFaint,
-    fontSize: 11,
     fontWeight: '600',
   },
-  FieldValue: {
-    color: Colours.Text,
+  InfoValue: {
     fontSize: FontSize.Body,
   },
+  Item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.Medium,
+    minHeight: MinTouchTarget,
+    paddingHorizontal: Spacing.Large,
+    paddingVertical: Spacing.Medium - 2,
+  },
+  ItemBody: {
+    flex: 1,
+    gap: 2,
+  },
+  ItemTitle: {
+    fontSize: FontSize.Body,
+    fontWeight: '600',
+  },
+  ItemSub: {
+    fontSize: FontSize.Small,
+  },
+  ItemState: {
+    flexShrink: 0,
+    fontSize: FontSize.Small,
+    fontWeight: '700',
+  },
   Meter: {
-    gap: Spacing.Tight + 1,
+    paddingHorizontal: Spacing.Large,
+    paddingVertical: Spacing.Medium,
+    gap: Spacing.Small,
   },
   MeterRow: {
     flexDirection: 'row',
@@ -195,23 +183,20 @@ const Styles = StyleSheet.create({
     gap: Spacing.Small,
   },
   MeterLabel: {
-    color: Colours.Text,
-    fontSize: 10, // .text-sm
+    fontSize: FontSize.Body,
+    fontWeight: '600',
   },
   MeterValue: {
-    color: Colours.Text,
-    fontSize: 10,
+    fontSize: FontSize.Small,
     fontVariant: ['tabular-nums'],
   },
   MeterTrack: {
-    height: 3, // .progress
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    height: 6,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   MeterFill: {
     height: '100%',
-    borderRadius: 5,
-    backgroundColor: Colours.Text, // .bg-white
+    borderRadius: 3,
   },
 });
