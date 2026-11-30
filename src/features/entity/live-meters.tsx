@@ -1,4 +1,4 @@
-// Live audio meters for a monitor's checks — the desk's live-levels card.
+// Live audio meters for a monitor's checks - the desk's live-levels card.
 //
 // The server streams every streaming check's meters to the device that asked,
 // several times a second, while the monitor's Status tab is open. The stream is

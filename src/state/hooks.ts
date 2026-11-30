@@ -4,7 +4,7 @@
 // caches are already the source of truth and its reads are synchronous, so the
 // only thing React needs is a signal that something changed and a way to read
 // the current value. Copying entities into component state would create a second
-// version of the truth that can lag the first — on a screen whose whole job is
+// version of the truth that can lag the first - on a screen whose whole job is
 // to say whether a machine is alive.
 //
 // The snapshot functions below all memoise on a REVISION counter rather than on
@@ -83,8 +83,8 @@ export function useScripts(): ScriptView[] {
 /**
  * Script executions the server currently knows about, in its own order.
  *
- * Includes settled ones — the server keeps a finished execution so an operator
- * can see what a run did — so anything wanting only live work filters on
+ * Includes settled ones - the server keeps a finished execution so an operator
+ * can see what a run did - so anything wanting only live work filters on
  * `Status === 'Pending'`.
  */
 export function useScriptExecutions(): ScriptExecutionView[] {
@@ -102,7 +102,7 @@ export function useAlertsEnabled(): boolean {
 /**
  * What this session may do right now.
  *
- * A UI affordance only — the server re-authorises every call. Its job is to let
+ * A UI affordance only - the server re-authorises every call. Its job is to let
  * a screen hide a control it cannot use rather than offer it and fail, which
  * during a show is the difference between a considered interface and one that
  * punishes you for trying.

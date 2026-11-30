@@ -8,7 +8,7 @@
 // It matters that the two agree on the window rather than each drawing "the
 // last N samples". A phone and a desk showing the same client have to put the
 // same event at the same position, or comparing them means comparing two
-// timelines with different, unstated scales — and the operator has no way to
+// timelines with different, unstated scales - and the operator has no way to
 // tell. A fixed window also means a gap in sampling reads as a GAP (grey)
 // rather than silently closing up.
 //
@@ -54,7 +54,7 @@ function StateOf(sample: TimelineSample): Exclude<BlockState, 'IDLE'> {
  * Bucket samples into the fixed hour window ending at `now`.
  *
  * Always returns exactly HISTORY_BLOCK_COUNT blocks. A block with no samples
- * stays IDLE — grey, meaning "nothing was recorded", which is a different claim
+ * stays IDLE - grey, meaning "nothing was recorded", which is a different claim
  * from green and has to look different. Collapsing empty blocks into whatever
  * came before them is the one thing that would make this strip lie.
  */
@@ -116,7 +116,7 @@ export function LiveState(entity: {
 /**
  * A monitoring target's overall timeline, from its checks' blocks, minute by
  * minute. Minutes no check recorded stay grey; all down reads down; any trouble
- * reads degraded; otherwise up — the desk's own merge.
+ * reads degraded; otherwise up - the desk's own merge.
  */
 export function MergeBlocks(
   lists: readonly StatusBlock[][],

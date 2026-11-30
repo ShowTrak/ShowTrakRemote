@@ -4,7 +4,7 @@
 //
 // The header is the same on all three: a round back button that leaves the
 // server, the server's name, and the mode. Mode is in the header rather than on
-// any one screen because SHOW and EDIT are not a preference — half of what the
+// any one screen because SHOW and EDIT are not a preference - half of what the
 // app may do hinges on which one the server is in, and an operator who thinks
 // they are in EDIT while the server is in SHOW will conclude the app is ignoring
 // them.
@@ -31,7 +31,7 @@ export default function WorkspaceTabs() {
   // Android's hardware back from any tab means what the header's back button
   // means: leave the server. Without this it would pop the whole shell off the
   // root stack and leave the session running behind the server list. Only while
-  // the tabs are on top — a client screen above them pops itself.
+  // the tabs are on top - a client screen above them pops itself.
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;

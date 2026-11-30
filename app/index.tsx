@@ -1,10 +1,10 @@
-// Discovery — the first screen, and the one that decides whether the app feels
+// Discovery - the first screen, and the one that decides whether the app feels
 // like it works.
 //
 // Three ways in, in the order they are actually useful:
 //
 //   Remembered servers first. The server you used last is almost always the one
-//   you want next, and reconnecting to it needs no typing at all — the device
+//   you want next, and reconnecting to it needs no typing at all - the device
 //   token is already in the Keychain.
 //
 //   Discovered servers second, when mDNS finds anything.
@@ -119,7 +119,7 @@ export default function DiscoverScreen() {
     SetHistory(await ReadHistory());
   };
 
-  // A remembered server that discovery has also just found is one row, not two —
+  // A remembered server that discovery has also just found is one row, not two -
   // and the discovered copy wins, because its address is current.
   const DiscoveredIdentities = new Set(Discovered.map((Server) => Server.identity));
   const HistoryOnly = History.filter((Entry) => !DiscoveredIdentities.has(Entry.identity));
@@ -256,7 +256,7 @@ export default function DiscoverScreen() {
  *
  * A long press rather than a tap count: it is a single deliberate gesture, it
  * cannot be reached by mistake, and it is one sentence to explain in review
- * notes. The haptic on unlock is the only feedback — there is no visible hint,
+ * notes. The haptic on unlock is the only feedback - there is no visible hint,
  * which is the point.
  */
 function DemoUnlock() {

@@ -2,7 +2,7 @@
 // (the TASCAM MX-8A's "Live input control" and "Live output control").
 //
 // Changes go to the device straight away, with no confirmation, exactly as
-// they do from the desk — this is a mixer fader, and a fader that asks first
+// they do from the desk - this is a mixer fader, and a fader that asks first
 // is not one. While a fader is dragged at most one change goes out every
 // 100 ms, then the final position is sent once more, marked final, on release.
 // For a moment after a move the pushed readings leave the control alone, so it

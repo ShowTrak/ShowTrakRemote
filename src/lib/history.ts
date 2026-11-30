@@ -3,7 +3,7 @@
 // Keyed on the server's IDENTITY, never its address. The server mints an
 // identity token once per install and it survives restarts; a DHCP lease does
 // not. Keying on host would mean a workspace that moved between shows looks like
-// a brand-new server — and the stored device token for it would be orphaned,
+// a brand-new server - and the stored device token for it would be orphaned,
 // forcing a re-pair for no reason.
 //
 // The device token itself lives in SecureStore (Keychain / Android Keystore),
@@ -42,7 +42,7 @@ export async function ReadHistory(): Promise<RememberedServer[]> {
       .filter((Entry) => Entry && typeof Entry.identity === 'string' && Entry.identity)
       .sort((A, B) => (B.lastConnectedAt || 0) - (A.lastConnectedAt || 0));
   } catch {
-    // A corrupt history is not worth surfacing — it is a convenience cache, and
+    // A corrupt history is not worth surfacing - it is a convenience cache, and
     // discovery plus manual entry both still work without it.
     return [];
   }

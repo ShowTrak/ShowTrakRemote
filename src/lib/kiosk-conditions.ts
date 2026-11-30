@@ -5,7 +5,7 @@
 // Battery…) is switched on with `G_<Section>_On`; each reading that can alarm
 // has a tick (`A_<Key>_On`), an operator (`A_<Key>_Op`) when it has more than
 // one, and one or two values (`A_<Key>_V`, `A_<Key>_V2`). The catalogue's
-// AlarmFields describe those keys — their type, default, choices and range —
+// AlarmFields describe those keys - their type, default, choices and range -
 // so the inputs are built from them rather than guessed, and the values saved
 // are the types the server's alarm engine reads: booleans for the switches,
 // numbers for numeric thresholds, strings for everything off a picker or box.

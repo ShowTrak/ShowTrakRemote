@@ -1,7 +1,7 @@
 // How a client's state is drawn.
 //
-// The Portal app's list language — a card of rows, each with a leading mark, a
-// title, a muted subtitle and a chevron — carrying ShowTrak Remote's own status
+// The Portal app's list language - a card of rows, each with a leading mark, a
+// title, a muted subtitle and a chevron - carrying ShowTrak Remote's own status
 // colours. Status is a solid dot plus coloured wording rather than a tinted fill
 // under the whole row: a fill only reads on one background, and a list of
 // twenty filled rows shouts every state at once, where the operator wants the
@@ -186,7 +186,7 @@ interface EntityProps {
   last?: boolean;
 }
 
-/** One client as a row in a ListCard — the phone layout. */
+/** One client as a row in a ListCard - the phone layout. */
 export function ClientRow({
   client,
   status,
@@ -245,7 +245,7 @@ function VitalBar({ label, percent }: { label: string; percent: number }) {
 }
 
 /**
- * One client as a card in a grid — the tablet layout, where there is room for
+ * One client as a card in a grid - the tablet layout, where there is room for
  * the desk tile's vitals as well as its state.
  */
 export function ClientTile({

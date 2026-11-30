@@ -1,7 +1,7 @@
 // The wording an operator reads when something has gone wrong.
 //
 // Tested because these are the strings that decide whether a stuck operator
-// walks to the desk, waits, retypes a PIN, or gives up on the app — and because
+// walks to the desk, waits, retypes a PIN, or gives up on the app - and because
 // they are pure functions, so there is no excuse not to.
 //
 // The repo runs no jsdom (same call as the server and desktop client), so the
@@ -89,8 +89,8 @@ test('a server description leads with the address and states the PIN up front', 
 
 test('a transport error reads as an unreachable server, not as socket jargon', () => {
   for (const Raw of ['websocket error', 'xhr poll error', 'timeout', '', null]) {
-    assert.equal(ConnectionErrorMessage(Raw), "Can't reach the server — showing last known state");
+    assert.equal(ConnectionErrorMessage(Raw), "Can't reach the server - showing last known state");
   }
   // A reason the server gave points somewhere, so it is kept.
-  assert.equal(ConnectionErrorMessage('Unauthorized'), 'Unauthorized — showing last known state');
+  assert.equal(ConnectionErrorMessage('Unauthorized'), 'Unauthorized - showing last known state');
 });

@@ -6,7 +6,7 @@
 //
 // Server shutdown is deliberately absent: the control API exposes it and the
 // SDK wraps it, but closing the show server from a phone in a pocket is a
-// footgun with no matching use case — if it needs shutting down, someone is at
+// footgun with no matching use case - if it needs shutting down, someone is at
 // it.
 
 import { useState } from 'react';

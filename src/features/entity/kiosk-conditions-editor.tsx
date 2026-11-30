@@ -5,7 +5,7 @@
 // Changes are held here until Save, then sent as one update. The terminal's
 // Settings object holds every condition on every tab and the server replaces
 // it whole, so the save re-reads the terminal and merges this section's
-// changes over what is stored now — a condition changed at the desk on
+// changes over what is stored now - a condition changed at the desk on
 // another tab meanwhile is kept.
 
 import { useEffect, useMemo, useRef, useState } from 'react';

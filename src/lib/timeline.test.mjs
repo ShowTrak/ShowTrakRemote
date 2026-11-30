@@ -2,7 +2,7 @@
 //
 // The claims worth pinning down are the ones that would fail SILENTLY: a strip
 // that quietly drops a sample, or fills a gap with the colour beside it, still
-// renders — it just renders a lie. Every case below is one of those.
+// renders - it just renders a lie. Every case below is one of those.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';

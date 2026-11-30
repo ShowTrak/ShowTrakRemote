@@ -1,4 +1,4 @@
-// The scope picker: choosing WHICH machines something applies to — a tag's
+// The scope picker: choosing WHICH machines something applies to - a tag's
 // members now, an alert rule's targets and a script's whitelist next.
 //
 // The phone version of the desk's scope-picker.ts, on top of the same pure

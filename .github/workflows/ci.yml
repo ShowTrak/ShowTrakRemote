@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     # The job normally finishes in a couple of minutes. Capped well below
     # GitHub's 6-hour default so a hung install is a red X in minutes, not
-    # tomorrow — same reasoning as the ShowTrakServer workflow.
+    # tomorrow - same reasoning as the ShowTrakServer workflow.
     timeout-minutes: 15
 
     steps:

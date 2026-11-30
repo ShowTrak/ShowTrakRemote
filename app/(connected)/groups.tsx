@@ -1,13 +1,13 @@
 // Groups and tags, with their rolled-up status, and the managers for both.
 //
-// A group reads ONLINE only when every member is up. That is not an average — a
+// A group reads ONLINE only when every member is up. That is not an average - a
 // group with one dead projector is not "mostly fine", it is a group with a
 // problem, and the colour has to say so at a glance. The SDK owns that
 // precedence so the phone and the desk agree.
 //
 // Each row opens its group or tag, where it is edited (src: group/[id],
 // tag/[id]). Creating and reordering live here. Editing appears only when the
-// server is in EDIT mode AND the permission is granted — and the two are
+// server is in EDIT mode AND the permission is granted - and the two are
 // treated differently: a mode block is shown with a one-tap fix, because the
 // operator can resolve it; a permission block is explained, because they
 // cannot. Groups are the GROUP permission; tags are a CLIENT setting.

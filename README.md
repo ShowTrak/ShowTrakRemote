@@ -1,129 +1,52 @@
+<div align="center">
+
+<a href="https://showtrak.co.uk"><img src=".github/readme/logo.png" alt="ShowTrak Remote logo" width="128" height="128"></a>
+
 # ShowTrak Remote
 
-Cross-platform (iOS + Android) remote control app for [ShowTrak Server][showtrak].
+**Run ShowTrak Server from your phone.**
 
-Discover ShowTrak installs on the local network, pair with the workspace PIN, and
-run the show from a phone — live client status, scripts, Wake-on-LAN, identify,
-show/edit mode, and workspace management.
+_Coming soon to the App Store and Google Play._
 
-Built with React Native + Expo in TypeScript, on top of the
-[`@showtrak/server-sdk`][sdk] so the control logic lives in exactly one place.
+[Website](https://showtrak.co.uk) · [ShowTrak Server](https://showtrak.co.uk/software/server) · [Discord](https://discord.gg/DACmwsbSGW)
 
-## Running it
+[![iOS and iPadOS][badge-ios]](https://showtrak.co.uk) [![Android][badge-android]](https://showtrak.co.uk) [![CI status][badge-ci]](https://github.com/ShowTrak/ShowTrakRemote/actions/workflows/ci.yml)
 
-The app uses native modules (mDNS discovery, Keychain/Keystore, camera), so
-**Expo Go will not work** — it needs a development build. That is the normal path
-for anything with native dependencies, not a workaround.
+</div>
 
-```bash
-npm install --legacy-peer-deps
-npx expo prebuild            # generates ios/ and android/
-npm run ios                  # or: npm run android
-```
+ShowTrak Remote puts [ShowTrak Server](https://github.com/ShowTrak/ShowTrakServer) in your pocket,
+so you can check on the rig and fix things while you're walking the building.
 
-For subsequent runs, just start the bundler:
+## Key features
 
-```bash
-npm start
-```
+- **Quick pairing**: finds ShowTrak Server on the network. Pair with a PIN or by scanning a QR code.
+- **Live status**: every computer, show device and check, updated as it happens.
+- **Alerts**: the same alerts as the desk, with their sounds.
+- **Run actions**: run scripts with live progress and output, wake machines, identify them and switch between Show and Edit mode.
+- **Manage your setup**: edit computers, groups, tags, monitors and alert rules from your phone.
+- **Light and dark**: follows your phone's appearance setting.
 
-### Why `--legacy-peer-deps`
+## Part of ShowTrak
 
-The Expo 57 dependency tree carries a `react-dom` peer conflict of its own
-(`react@19.2.3` against a transitive `react-dom` wanting `19.2.8`). It predates
-this app and blocks every install without the flag. CI passes it for the same
-reason.
+| App                                                           | What it does                                                                |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **[ShowTrak Server](https://showtrak.co.uk/software/server)** | Monitor and control every computer and show device from one screen.         |
+| **[ShowTrak Client](https://showtrak.co.uk/software/client)** | The lightweight app that lets ShowTrak Server watch and control a computer. |
+| **[ShowTrak Timers](https://showtrak.co.uk/software/timers)** | Show timers run from the desk, a Stream Deck, QLab or any browser.          |
+| **[ShowTrak Portal](https://showtrak.co.uk)**                 | Show reports, schedules and team collaboration for live productions.        |
 
-### The SDK is consumed from a sibling checkout
+Find everything at **[showtrak.co.uk](https://showtrak.co.uk)**.
 
-`@showtrak/server-sdk` is installed as `file:../ShowTrakServer-SDK-TS` while the
-pairing API is unreleased. `metro.config.js` adds that folder to Metro's watch
-list so an edit to the SDK is picked up without a cache clear. Once the SDK ships
-to npm, both can go.
+## Support
 
-## Trying it without a server
-
-Tap **Explore demo workspace** on the first screen. It runs the entire app —
-status grid, groups, scripts, show controls — against a canned workspace with no
-network behind it.
-
-It exists for two reasons that want the same thing: App Review cannot reach a
-ShowTrak server on a private LAN, and neither can a simulator.
-
-## Connecting to a real server
-
-The server needs a build that includes device pairing on the `/sdk` control API,
-with:
-
-- **SDK Control API** enabled — Settings › SDK / Integration API
-- **Allow ShowTrak Remote Pairing** enabled — same section
-
-Pairing then asks for the **workspace PIN**: the same 4-digit code the Web UI
-uses, under Settings › Web UI. Workspaces without password protection pair with
-no PIN at all.
-
-Paired devices appear under **Settings › Paired Devices** on the server, where
-they can be revoked individually or all at once. Revoking disconnects the device
-immediately, not just at its next reconnect.
-
-### If discovery finds nothing
-
-Discovery uses mDNS, which fails quietly in several ordinary situations:
-
-- **iOS** shows a Local Network permission prompt on first launch. If it was
-  denied, browsing returns nothing forever, with no error — check Settings.
-- **Android emulators** are NAT'd away from the host's network and will never
-  discover anything.
-- **Venue networks** frequently block multicast, split VLANs, or isolate clients.
-
-**Enter address manually** is always available on the first screen, and is the
-expected path on any of the above.
-
-## Layout
-
-```
-app/                    expo-router screens
-  index.tsx             discovery, history, manual entry, demo
-  pair.tsx              PIN keypad and every pairing failure state
-  (connected)/          once a session is live
-    (tabs)/             Home, Clients and Show
-    client/[slug].tsx   one client in full
-    groups.tsx          groups and tags
-src/
-  lib/                  discovery, stored history, demo controller, wording
-  state/                session lifecycle and the React bindings
-  ui/                   theme (the ShowTrak Portal app's, light and dark),
-                        shared components, status rows and tiles
-```
-
-State deliberately lives in the SDK rather than a store: it already caches every
-entity and emits change events, and `src/state/hooks.ts` reads it through
-`useSyncExternalStore`. A second copy would be a second version of the truth on a
-screen whose whole job is to say whether a machine is alive.
-
-## Development
-
-```bash
-npm run typecheck
-npm run lint
-npm test          # pure logic only — the repo runs no jsdom, by choice
-npm run format
-```
-
-## Status
-
-Working end to end against a real server: discovery, PIN pairing, token
-reconnect, live status, scripts, Wake-on-LAN, identify, mode and alert control,
-group management.
-
-See [PLAN.md](./PLAN.md) for the full implementation plan and what remains.
+Questions, ideas or problems? Join the [ShowTrak Discord](https://discord.gg/DACmwsbSGW) or [open an issue](https://github.com/ShowTrak/ShowTrakRemote/issues).
 
 ## Licence
 
-AGPL-3.0-only. See [LICENSE](./LICENSE).
+ShowTrak Remote is free and open source under the [GNU AGPL-3.0](LICENSE).
 
-The [ShowTrak Server SDK][sdk] this app is built on is MIT-licensed separately, so
-other integrations can use it freely.
+Building from source or contributing? See [DEVELOPMENT.md](DEVELOPMENT.md).
 
-[showtrak]: https://showtrak.co.uk
-[sdk]: https://www.npmjs.com/package/@showtrak/server-sdk
+[badge-ios]: https://img.shields.io/badge/iOS%20%26%20iPadOS-000000?style=for-the-badge&logo=apple&logoColor=white
+[badge-android]: https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white
+[badge-ci]: https://img.shields.io/github/actions/workflow/status/ShowTrak/ShowTrakRemote/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI

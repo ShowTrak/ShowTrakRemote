@@ -83,7 +83,7 @@ export function TimelineSection({
  * The key under the heading.
  *
  * Worth the line it costs: grey is the one colour whose meaning is not
- * guessable, and a grey block means "nothing was recorded" — a claim an operator
+ * guessable, and a grey block means "nothing was recorded" - a claim an operator
  * will otherwise read as an outage.
  */
 export function TimelineLegend() {

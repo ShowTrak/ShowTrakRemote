@@ -1,4 +1,4 @@
-// One entity, in full — the desktop's view modal, tab for tab.
+// One entity, in full - the desktop's view modal, tab for tab.
 //
 // The tabs are the ones the desk shows on a remote surface for this kind of
 // entity (src/lib/entity-tabs): a client's Status, Info, Variables, Wake on
@@ -12,7 +12,7 @@
 // it, wake it, or run a script on it without walking back to the list.
 //
 // Everything a tab shows comes from reads any paired device may make, so the
-// screen works in full on a phone that may not change anything — the common
+// screen works in full on a phone that may not change anything - the common
 // case during a show.
 
 import { useEffect, useMemo, useRef, useState } from 'react';

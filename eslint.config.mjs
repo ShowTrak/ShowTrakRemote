@@ -23,7 +23,7 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_[^_].*$|^_$', varsIgnorePattern: '^_[^_].*$|^_$' },
       ],
-      // The discovery module requires its native dependency lazily on purpose —
+      // The discovery module requires its native dependency lazily on purpose -
       // importing it at module scope crashes anywhere the native side is absent,
       // including the test run.
       '@typescript-eslint/no-require-imports': 'off',

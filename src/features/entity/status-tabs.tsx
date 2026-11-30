@@ -1,8 +1,8 @@
 // The Status tab, for every kind of entity: the past hour, and what is true now.
 //
-// The entity's own timeline comes first, then one for everything it watches —
+// The entity's own timeline comes first, then one for everything it watches -
 // a client's monitored checks, applications, devices, displays, endpoints,
-// interfaces and volumes; a monitor's checks; a terminal's armed readings —
+// interfaces and volumes; a monitor's checks; a terminal's armed readings -
 // as the desktop stacks them. A status says what is true now; the timeline
 // says whether it has been true all evening, which is the question a flapping
 // machine raises.

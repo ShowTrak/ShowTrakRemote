@@ -75,7 +75,7 @@ test('toggling adds then removes, without mutating the original', () => {
   assert.deepEqual([...ToggleSelected(Added, 'a')], ['b']);
 });
 
-test('a group toggles as a unit — all in, or all out', () => {
+test('a group toggles as a unit - all in, or all out', () => {
   const Members = [Entity('a'), Entity('b')];
   const Selected = ToggleGroup(new Set(), Members);
   assert.equal(Selected.size, 2);
@@ -118,7 +118,7 @@ test('monitors, dummies and terminals are not clients', () => {
 // --- The action matrix -------------------------------------------------------
 
 test('a selection of only non-clients offers no verbs but still offers selection', () => {
-  // Nothing in it can be scripted, identified or woken — offering any of those
+  // Nothing in it can be scripted, identified or woken - offering any of those
   // would be a control that always fails.
   const Clients = [Entity('ping', { Type: 'monitor' })];
   assert.deepEqual(Keys(Build(Clients, ['ping'])), ['clear']);
@@ -241,7 +241,7 @@ test('the workspace sheet and the client panel produce the same script entries',
 });
 
 test('actions address entities by slug, falling back to UUID', () => {
-  // The control API takes either, but a slug is what appears in a server log —
+  // The control API takes either, but a slug is what appears in a server log -
   // and an entity with no slug still has to be actionable.
   const Clients = [Entity('named'), { Type: 'client', UUID: 'uuid-bare', Slug: null }];
   const Actions = Build(Clients, ['named']);

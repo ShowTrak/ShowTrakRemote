@@ -1,5 +1,5 @@
 // Add or edit one check on a monitor: its type, name and address, when it
-// reads degraded or offline, and the settings its type declares — drawn from
+// reads degraded or offline, and the settings its type declares - drawn from
 // the schema the server sends, so a check type added to the server later gets
 // an editor here without an app update.
 //

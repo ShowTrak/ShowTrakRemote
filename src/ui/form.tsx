@@ -1,7 +1,7 @@
 // Form controls for the editors, in the app's card style.
 //
-// Every editor in the app — a client's details, a group, a monitor and its
-// checks, an alert rule — is built from these, so a select, a switch or a
+// Every editor in the app - a client's details, a group, a monitor and its
+// checks, an alert rule - is built from these, so a select, a switch or a
 // number reads and behaves the same wherever it appears.
 
 import { useState, type ReactNode } from 'react';

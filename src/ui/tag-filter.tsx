@@ -2,8 +2,8 @@
 //
 // It answers the question a phone is usually held to answer: not "how is
 // everything", but "how are the projectors". Tags are the operator's own
-// cross-cutting collections — the one grouping that does not follow the group
-// tree — so filtering by them is the fastest route from a hundred machines to
+// cross-cutting collections - the one grouping that does not follow the group
+// tree - so filtering by them is the fastest route from a hundred machines to
 // the four that matter right now.
 //
 // Colours come from the SDK's shared palette, the same eight the desktop paints
@@ -14,7 +14,7 @@ import { ScriptColourHex, type TagView } from '@showtrak/server-sdk';
 
 import { FontSize, Radius, Spacing, Tint, useTheme } from './theme';
 
-/** No tag selected — the whole workspace. */
+/** No tag selected - the whole workspace. */
 export const ALL_TAGS = null;
 
 export function TagFilter({

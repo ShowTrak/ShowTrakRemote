@@ -4,8 +4,8 @@
 //
 // The settings form is generic on purpose. A check type declares its fields
 // (boolean, number, select, string, list, names, channels) and this draws
-// them; nothing here knows what a QLab or a TASCAM is. The rules — which field
-// shows when, what a value starts as, what is sent — are in
+// them; nothing here knows what a QLab or a TASCAM is. The rules - which field
+// shows when, what a value starts as, what is sent - are in
 // src/lib/monitor-fields, where they are tested.
 
 import { useMemo, useState } from 'react';

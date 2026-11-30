@@ -171,7 +171,7 @@ export function ValidateKiosk(draft: KioskDraft): string | null {
  * `storedSettings` is a FRESH read of the terminal's settings (its alarm
  * conditions) for an update, or the generated defaults for a create: the server
  * replaces Settings whole, so the display mode is merged over them rather than
- * sent alone. The API key is sent only when it is being set or cleared — a
+ * sent alone. The API key is sent only when it is being set or cleared - a
  * blank key leaves the stored one alone, which is the only thing a phone that
  * never sees the key can safely do with it.
  */

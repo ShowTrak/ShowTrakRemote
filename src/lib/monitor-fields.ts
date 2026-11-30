@@ -5,7 +5,7 @@
 // draws its check editor from that list rather than from per-method code, and
 // so does the phone: a method the server adds next year gets an editor here
 // without an app update. Everything that decides what such a form shows and
-// what it sends lives in this file — which fields are visible, what a field
+// what it sends lives in this file - which fields are visible, what a field
 // starts as, how a list or a channel grid is held, and the exact payload
 // CreateMonitoringTarget and UpdateMonitoringTarget receive.
 //
@@ -234,7 +234,7 @@ export function FieldValues(method: MethodSchema | undefined, stored: unknown): 
 
 /**
  * A field's value as VisibleWhen compares it: booleans as "true"/"false",
- * lists comma-joined, and a field that is not there as "null" — the desk reads
+ * lists comma-joined, and a field that is not there as "null" - the desk reads
  * values back out of its form and compares strings, so the phone does too.
  */
 export function ComparableValue(value: unknown): string {
@@ -419,7 +419,7 @@ export function ThresholdFromPicker(value: number): number | null {
  * What "Default" resolves to in a failure threshold picker, for its label.
  *
  * At the monitor level that is the server-wide setting, which the phone cannot
- * read — but a check that inherits all the way reports it as its effective
+ * read - but a check that inherits all the way reports it as its effective
  * threshold. At the check level it is the monitor's own threshold, or that
  * server-wide value when the monitor sets none. Null when it cannot be known.
  */
@@ -466,7 +466,7 @@ export interface StoredCheck {
  * A stored check as a draft, its Settings exactly as stored.
  *
  * GetMonitoringTarget hands the phone a check's Sensitive settings (passwords,
- * passcodes) unredacted, and every save must send them back unchanged — the
+ * passcodes) unredacted, and every save must send them back unchanged - the
  * update replaces checks whole, so a setting left out is a setting wiped.
  */
 export function DraftFromCheck(check: StoredCheck): CheckDraft {

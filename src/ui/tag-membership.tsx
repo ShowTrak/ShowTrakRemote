@@ -1,4 +1,4 @@
-// Which tags one entity carries, with a switch per tag — the phone version of
+// Which tags one entity carries, with a switch per tag - the phone version of
 // the desk's per-entity tag picker (tag-picker.ts).
 //
 // A tag's membership is a scope, so "give this machine the tag" means adding

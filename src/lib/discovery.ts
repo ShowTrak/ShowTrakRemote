@@ -8,13 +8,13 @@
 // Two things about mDNS on mobile that shape everything below:
 //
 //   iOS 14+ requires the Local Network permission. There is no API to ask for it
-//   directly and no API to read its state — the prompt appears on first browse,
+//   directly and no API to read its state - the prompt appears on first browse,
 //   and if it is denied, browsing simply returns nothing, forever, with no
 //   error. So "found nothing" is ambiguous and must never be presented as
 //   "there are no servers".
 //
 //   Android needs the DNSSD backend, not the default NsdManager one. See
-//   ANDROID_IMPL below — the default silently returns EMPTY TXT records, which
+//   ANDROID_IMPL below - the default silently returns EMPTY TXT records, which
 //   for this app means every server is found and then discarded.
 //
 //   The Android emulator is NAT'd away from the host's network entirely, so
@@ -53,13 +53,13 @@ interface ZeroconfLike {
  *
  * react-native-zeroconf's NsdManager implementation decodes every TXT value with
  * `new String(bytes, "UTF_8")`. Java's charset is spelled `UTF-8`, with a
- * hyphen — so that call throws UnsupportedEncodingException for EVERY key, the
+ * hyphen - so that call throws UnsupportedEncodingException for EVERY key, the
  * exception is swallowed into an error event, and the TXT map arrives empty.
  *
  * Empty TXT is fatal here rather than merely lossy: the server's identity lives
  * in TXT, and a record without one is dropped (there would be no stable key to
- * remember it by). The symptom is exact and was reported as such — iOS finds
- * servers, Android finds none — because iOS resolves TXT through a different
+ * remember it by). The symptom is exact and was reported as such - iOS finds
+ * servers, Android finds none - because iOS resolves TXT through a different
  * native path that has no such bug.
  *
  * DNSSD reads the same values as strings directly and is unaffected. It also
@@ -79,7 +79,7 @@ export function StartDiscovery(onChange: Listener): () => void {
 
   try {
     // Required lazily: the module is native, so importing it at module scope
-    // would crash any environment without the native side present — including
+    // would crash any environment without the native side present - including
     // the unit tests, which have no business booting a discovery stack.
     const Zeroconf = require('react-native-zeroconf').default;
     Instance = new Zeroconf() as ZeroconfLike;
@@ -99,7 +99,7 @@ export function StartDiscovery(onChange: Listener): () => void {
   Instance.on('remove', () => {
     // The library reports removals by service NAME, which is not the key used
     // here. Rather than keep a second index, treat a removal as a reason to let
-    // the list be rebuilt by the next scan — a stale row for a few seconds is
+    // the list be rebuilt by the next scan - a stale row for a few seconds is
     // better than dropping the wrong server because two names collided.
   });
 
@@ -123,7 +123,7 @@ export function StartDiscovery(onChange: Listener): () => void {
       Instance.removeDeviceListeners();
       Instance.removeAllListeners();
     } catch {
-      /* intentional: teardown is best effort — the screen is going away anyway */
+      /* intentional: teardown is best effort - the screen is going away anyway */
     }
   };
 }
@@ -140,13 +140,13 @@ export function EmptyDiscoveryHint(): string {
   if (Platform.OS === 'ios') {
     return (
       'Nothing found yet. Check that Local Network access is allowed for ShowTrak Remote ' +
-      'in Settings — if it was denied, discovery stays silent with no error. ' +
+      'in Settings - if it was denied, discovery stays silent with no error. ' +
       'Some venue networks also block multicast, so use Enter address manually.'
     );
   }
   return (
     'Nothing found yet. Discovery needs this device and the server on the same Wi-Fi ' +
-    'network — a wired server on a different VLAN will not appear, and an emulator ' +
+    'network - a wired server on a different VLAN will not appear, and an emulator ' +
     'never will. Use Enter address manually.'
   );
 }

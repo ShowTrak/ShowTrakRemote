@@ -1,5 +1,5 @@
 // The client editor's rules must match the server's validator and the desk's
-// editor, so what this app refuses the server would refuse too — and what it
+// editor, so what this app refuses the server would refuse too - and what it
 // sends never reverts a field the operator did not touch.
 
 import assert from 'node:assert/strict';

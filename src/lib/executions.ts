@@ -1,4 +1,4 @@
-// Live script executions — what to show, and when to stop showing it.
+// Live script executions - what to show, and when to stop showing it.
 //
 // The server keeps a list of executions and re-broadcasts all of it on every
 // change. That is what lets a phone that joins mid-run see work already in
@@ -13,10 +13,17 @@
 
 import type { ScriptExecutionView } from '@showtrak/server-sdk';
 
+// The SDK's own rule (1.8.0), re-exported so the panel and its tests share one
+// definition with the desktop: a failed script run or integrated event, never
+// housekeeping.
+import { IsRetryableExecution } from '@showtrak/server-sdk';
+
+export { IsRetryableExecution };
+
 /**
  * Script deployment, which the server runs for itself on connect.
  *
- * Matched by name because that is the only thing distinguishing it on the wire —
+ * Matched by name because that is the only thing distinguishing it on the wire -
  * `Internal` also covers integrated actions, which an operator DID ask for and
  * should see. The desktop suppresses it by the same name, and for the same
  * reason: a progress bar for housekeeping nobody requested, appearing every time
@@ -30,8 +37,8 @@ export const SETTLED_DISMISS_MS = 5000;
 /**
  * Has this execution stopped?
  *
- * Queued and running are BOTH `Pending` — the server has no separate running
- * state — so this is the only reliable "is it over" test. Reading running-ness
+ * Queued and running are BOTH `Pending` - the server has no separate running
+ * state - so this is the only reliable "is it over" test. Reading running-ness
  * off the status instead would report a client's whole backlog as in progress.
  */
 export function IsSettled(execution: ScriptExecutionView): boolean {
@@ -46,7 +53,7 @@ export function IsQueued(execution: ScriptExecutionView): boolean {
 /**
  * The executions worth putting on screen.
  *
- * Optionally narrowed to one client, for the panel on that client's own page —
+ * Optionally narrowed to one client, for the panel on that client's own page -
  * matched on UUID rather than slug because that is what an execution carries,
  * and a client can be re-slugged mid-run.
  */
@@ -65,12 +72,30 @@ export function VisibleExecutions(
 /**
  * Whether the panel should start its dismissal countdown.
  *
- * Only once EVERY execution has settled — success or failure alike. A batch
+ * Only once EVERY execution has settled - success or failure alike. A batch
  * where four machines are done and the fifth is still going is not finished, and
  * hiding it would take away the one thing the operator is waiting on.
  */
 export function AllSettled(executions: readonly ScriptExecutionView[]): boolean {
   return executions.length > 0 && executions.every(IsSettled);
+}
+
+/**
+ * Whether the panel should close itself once the batch is over.
+ *
+ * Only a clean finish does. A batch with a failure stays up until the operator
+ * closes it, as the desktop's panel does: a failure that vanishes after five
+ * seconds is one nobody saw, and the Retry button goes with it.
+ */
+export function ShouldAutoDismiss(executions: readonly ScriptExecutionView[]): boolean {
+  return AllSettled(executions) && !executions.some((Execution) => Execution.Status === 'Failed');
+}
+
+/** The RequestIDs of the failures the server would retry, in panel order. */
+export function RetryableRequestIds(executions: readonly ScriptExecutionView[]): string[] {
+  return executions
+    .filter((Execution) => IsRetryableExecution(Execution) && !!Execution.RequestID)
+    .map((Execution) => Execution.RequestID);
 }
 
 export interface ExecutionSummary {

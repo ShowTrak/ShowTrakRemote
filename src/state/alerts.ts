@@ -1,7 +1,7 @@
 // ShowTrak alerts raised while this device is connected.
 //
 // The desk shows each alert as a toast and keeps it in a tray until dismissed;
-// the app does the same. The tray is local to this device — dismissing here
+// the app does the same. The tray is local to this device - dismissing here
 // clears nothing at the desk, as dismissing in one browser clears nothing in
 // another. Alerts older than twelve hours are dropped, as the desk drops them.
 

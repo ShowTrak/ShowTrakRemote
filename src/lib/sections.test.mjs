@@ -33,7 +33,7 @@ test('clients are grouped under their group', () => {
 });
 
 test('groups keep their configured order, not alphabetical', () => {
-  // The order is a decision the operator made — often to match the physical
+  // The order is a decision the operator made - often to match the physical
   // room. Re-sorting it alphabetically would scramble the rig.
   const Sections = BuildSections([client('a', 3), client('b', 1), client('c', 2)], GROUPS);
 

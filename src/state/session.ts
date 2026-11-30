@@ -4,7 +4,7 @@
 // SDK already keeps caches of every entity, updated by server pushes, and emits
 // change events. That IS a store. Copying it into Redux/Zustand/TanStack would
 // buy nothing and introduce a second version of the truth that can drift from
-// the first — which, for a screen an operator trusts to tell them a machine is
+// the first - which, for a screen an operator trusts to tell them a machine is
 // alive, is the worst class of bug this app can have.
 //
 // So the SDK is the store, this file is the lifecycle, and React reads through
@@ -43,7 +43,7 @@ export type SessionStatus =
   // a spinner and throwing away context mid-show.
   | 'reconnecting'
   | 'error'
-  // The device's pairing was revoked at the desk. Terminal — reconnecting would
+  // The device's pairing was revoked at the desk. Terminal - reconnecting would
   // only be refused again, so the app must go back to pairing.
   | 'revoked';
 
@@ -170,7 +170,7 @@ export const Session = {
         });
       }),
       Instance.on('revoked', () => {
-        // Terminal. Drop the credential too — retrying it forever is exactly the
+        // Terminal. Drop the credential too - retrying it forever is exactly the
         // failure that makes an app look broken rather than locked out.
         void ClearDeviceToken(server.identity);
         SetSnapshot({
@@ -259,7 +259,7 @@ export const Session = {
  *
  * Every screen would otherwise repeat `Controller?.doThing() ?? { ok: false, … }`
  * at each call site, and the one that forgot the fallback would silently do
- * nothing when disconnected — a command that quietly did not run is the worst
+ * nothing when disconnected - a command that quietly did not run is the worst
  * failure this app has.
  */
 export function Act(

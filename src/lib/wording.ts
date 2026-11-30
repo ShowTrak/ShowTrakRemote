@@ -1,15 +1,15 @@
 // Wording that has to be right.
 //
 // Pulled out of the screens so it can be tested without a renderer (the repo
-// runs no jsdom — same call as the server and desktop client). These are not
+// runs no jsdom - same call as the server and desktop client). These are not
 // cosmetic strings: each pairing failure points at a different person or action,
 // and sending an operator to the wrong one mid-show is worse than saying nothing.
 
 import type { PairErrorCode } from '@showtrak/server-sdk';
 
 /**
- * What to tell someone whose pairing attempt failed, and — the part that
- * matters — who can fix it.
+ * What to tell someone whose pairing attempt failed, and - the part that
+ * matters - who can fix it.
  *
  * `retryAfterMs` wins over the code because a lockout is the one state where the
  * remedy is purely "wait", and a countdown is the difference between a visibly
@@ -69,7 +69,7 @@ export function DescribeServer(server: {
 }): string {
   const Parts = [`${server.host}:${server.port}`];
   if (server.version) Parts.push(`v${server.version}`);
-  // Said up front so nobody taps into a keypad they were not expecting — or,
+  // Said up front so nobody taps into a keypad they were not expecting - or,
   // worse, hunts for a PIN that this workspace does not have.
   Parts.push(server.pinRequired ? 'PIN required' : 'No PIN');
   return Parts.join(' · ');
@@ -92,7 +92,7 @@ export function ConnectionErrorMessage(message: string | null | undefined): stri
       Text
     )
   ) {
-    return "Can't reach the server — showing last known state";
+    return "Can't reach the server - showing last known state";
   }
-  return `${Text} — showing last known state`;
+  return `${Text} - showing last known state`;
 }

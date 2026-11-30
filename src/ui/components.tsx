@@ -7,7 +7,7 @@
 // components enforce rather than leave to each screen:
 //
 //   Touch targets never fall below MinTouchTarget, even when the label is short.
-//   Every action reports what happened — silence during a show is unacceptable.
+//   Every action reports what happened - silence during a show is unacceptable.
 //   Destructive and broad actions confirm first; a phone in a pocket is not a
 //   mouse on a desk.
 
@@ -650,7 +650,7 @@ export function Segmented<T extends string>({
 }
 
 /**
- * A big number over a label — the Portal's task counters. Tappable when it
+ * A big number over a label - the Portal's task counters. Tappable when it
  * leads to the things it counts.
  */
 export function StatTile({

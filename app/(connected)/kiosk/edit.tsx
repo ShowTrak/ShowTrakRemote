@@ -3,8 +3,8 @@
 // take, and which display mode it is set up in.
 //
 // The API key never comes back from the server to a remote device: the form
-// knows only whether one is set. So the choice is explicit — keep the stored
-// key, set a new one, or clear it — and keeping it sends nothing at all.
+// knows only whether one is set. So the choice is explicit - keep the stored
+// key, set a new one, or clear it - and keeping it sends nothing at all.
 //
 // The terminal's alarm conditions live in the same Settings object as its
 // display mode, and the server replaces that object whole. Saving re-reads the

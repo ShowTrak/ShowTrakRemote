@@ -5,7 +5,7 @@
 // no error to catch; the Android emulator cannot see the host's network. On any
 // of those, discovery will never work and this is the only door.
 //
-// There is no identity to key on before connecting — that arrives in the TXT
+// There is no identity to key on before connecting - that arrives in the TXT
 // record, which we never saw. So a manually-entered server is keyed on its
 // address until the first successful pairing, at which point the real identity
 // takes over. That is why the pair screen carries the identity forward rather
@@ -39,7 +39,7 @@ export default function ManualScreen() {
         host: Trimmed,
         port: String(PortNumber),
         // Unknown until the handshake. The pair screen offers the PIN field
-        // regardless and lets an empty PIN through — a workspace without one
+        // regardless and lets an empty PIN through - a workspace without one
         // accepts that, and a workspace with one says so clearly.
         pinRequired: 'unknown',
       },

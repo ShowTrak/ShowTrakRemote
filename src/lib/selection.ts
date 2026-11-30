@@ -1,7 +1,7 @@
 // Selection, and what can be done with one.
 //
 // The Web UI's workflow: pick the machines, then pick the verb. That ordering is
-// the right one for a phone as well — the operator already knows which racks
+// the right one for a phone as well - the operator already knows which racks
 // they mean, and making them repeat a per-client action six times is how a
 // two-minute job becomes a five-minute one during a changeover.
 //
@@ -36,7 +36,7 @@ export function ToggleSelected(selected: ReadonlySet<string>, uuid: string): Set
 }
 
 /**
- * Select or deselect a whole group in one go — the desktop's SelectByGroup.
+ * Select or deselect a whole group in one go - the desktop's SelectByGroup.
  *
  * Selects the lot unless they are ALREADY all selected, in which case it clears
  * them. One control that means "this group" in both directions, rather than two
@@ -63,7 +63,7 @@ export function IsRealClient(client: ClientView): boolean {
 export interface SelectionSummary {
   /** Everything selected that is still in the workspace. */
   entities: ClientView[];
-  /** The subset that is a real client — the only kind any action applies to. */
+  /** The subset that is a real client - the only kind any action applies to. */
   clients: ClientView[];
   /** Real clients not currently drawing an identify overlay. */
   identifiable: ClientView[];
@@ -164,7 +164,7 @@ function Plural(count: number): string {
  *
  * Shared by the workspace's Actions sheet and the single-client panel, so a
  * script carries the same colour, the same confirmation and the same wording
- * wherever it is run from — the operator should not have to work out whether
+ * wherever it is run from - the operator should not have to work out whether
  * "Restart Client" from one screen is the same thing as from the other.
  *
  * Targeted exactly as the desk's context menu targets them, through the SDK's
@@ -225,7 +225,7 @@ function Label(client: ClientView): string {
 /**
  * Build the action list for a selection.
  *
- * Capabilities gate whole verbs, and they are a UI affordance only — the server
+ * Capabilities gate whole verbs, and they are a UI affordance only - the server
  * re-authorises every call regardless. Their job is to keep a control that
  * cannot work off a screen an operator is using under pressure.
  */

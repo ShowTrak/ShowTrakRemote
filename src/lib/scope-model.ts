@@ -18,7 +18,7 @@
 //   check:<id>      one check on a monitoring target (alert rules only)
 // Note the asymmetry with the SDK's pushed UUIDs, which prefix dummies and
 // kiosks (`dummy:<uuid>`, `kiosk:<uuid>`): a scope stores those BARE. Getting it
-// wrong is silent — the scope simply never matches — so go through
+// wrong is silent - the scope simply never matches - so go through
 // ScopedIDForClientView rather than using a pushed UUID directly.
 //
 // Groups and tags behave differently, on purpose. A GROUP has a fixed member
@@ -156,7 +156,7 @@ function PositiveInts(Raw: unknown, AllowZero: boolean): number[] {
 /**
  * Any scope-shaped value as a clean Scope: arms present, IDs coerced and
  * deduplicated, blank client entries dropped. An absent scope is an EMPTY one
- * here — what absence means (a tag with no scope covers nothing; a script with
+ * here - what absence means (a tag with no scope covers nothing; a script with
  * no whitelist runs anywhere) is the caller's decision, not the model's.
  */
 export function NormalizeScope(Input: ScopeInput): Scope {

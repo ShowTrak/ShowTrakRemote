@@ -1,4 +1,4 @@
-// The Logs tab: an entity's slice of the server's audit log — its status
+// The Logs tab: an entity's slice of the server's audit log - its status
 // changes, the edits made to it and the actions run on it, over the past 24
 // hours, newest first.
 //

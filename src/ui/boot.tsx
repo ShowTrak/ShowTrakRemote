@@ -1,7 +1,7 @@
 // The boot screen.
 //
 // The native splash covers the app until React is mounted, but not until the app
-// is READY — history has to come back from storage before the first screen means
+// is READY - history has to come back from storage before the first screen means
 // anything. Handing over at mount would show an empty server list that fills in
 // a second later, which reads as "no servers found" at exactly the moment the
 // operator is deciding whether this thing works.

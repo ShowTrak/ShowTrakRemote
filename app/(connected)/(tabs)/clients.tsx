@@ -6,7 +6,7 @@
 //
 // The verbs work the way they do on the desk: pick the machines, then pick the
 // action. Long-press anything to start selecting (or tap Select), tap to add and
-// remove, then Actions. That ordering matters during a changeover — six machines
+// remove, then Actions. That ordering matters during a changeover - six machines
 // and one verb is one gesture and one tap, where a per-client menu would be
 // twelve. Tapping outside selection mode opens the client instead: you are at
 // the rack and want to know what is wrong with THIS one.
@@ -502,7 +502,7 @@ function Combined(results: { ok: boolean; detail: string }[]): { ok: boolean; de
   // operator needs to know how many DID go through before they try again.
   return {
     ok: false,
-    detail: `${Failed.length} of ${results.length} failed — ${Failed[0]?.detail || 'refused'}`,
+    detail: `${Failed.length} of ${results.length} failed - ${Failed[0]?.detail || 'refused'}`,
   };
 }
 
@@ -524,7 +524,7 @@ function Summarised(result: { ok: boolean; detail: string; data?: unknown }): {
     const Reason = Summary.Results?.find((Entry) => !Entry.Success)?.Error;
     return {
       ok: false,
-      detail: `${Summary.Succeeded ?? 0} of ${Summary.Total ?? 0} succeeded — ${Reason || 'failed'}`,
+      detail: `${Summary.Succeeded ?? 0} of ${Summary.Total ?? 0} succeeded - ${Reason || 'failed'}`,
     };
   }
   return { ok: true, detail: 'Done' };
@@ -537,7 +537,7 @@ function FilterColour(filter: StatusFilter, colours: Record<ClientStatus, string
 /** Status roll-up for a section, or null for the ungrouped catch-all. */
 function useSectionStatus(section: Section): ClientStatus | null {
   const Controller = Session.getController();
-  // A group is only healthy when every member is up — the SDK owns that
+  // A group is only healthy when every member is up - the SDK owns that
   // precedence so the phone and the desk agree on the colour.
   return section.slug ? (Controller?.getGroupStatus(section.slug) ?? 'OFFLINE') : null;
 }

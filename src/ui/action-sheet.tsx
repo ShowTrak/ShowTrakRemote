@@ -1,4 +1,4 @@
-// The actions sheet — the phone's version of the desktop's right-click menu.
+// The actions sheet - the phone's version of the desktop's right-click menu.
 //
 // Built rather than delegated to ActionSheetIOS, for one reason that decides it:
 // the desktop's menu gives every script its own colour, and operators navigate

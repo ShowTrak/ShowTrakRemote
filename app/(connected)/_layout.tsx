@@ -1,7 +1,7 @@
 // The connected shell.
 //
-// A stack whose root is the tab bar — Home, Clients, Show, as the ShowTrak
-// Portal app gives a show its peer destinations — with the screens you drill
+// A stack whose root is the tab bar - Home, Clients, Show, as the ShowTrak
+// Portal app gives a show its peer destinations - with the screens you drill
 // into pushed on top: a client, the group list. Tabs are for places you switch
 // between; a client is somewhere you go and come back from, so it gets the
 // stack and the back gesture.
@@ -29,9 +29,9 @@ export default function ConnectedLayout() {
   const Insets = useSafeAreaInsets();
   const Header = useHeaderOptions();
 
-  // ONE owner for leaving. Every path that ends a session — the back button, a
+  // ONE owner for leaving. Every path that ends a session - the back button, a
   // pairing revoked at the desk, a cold start into this route with nothing
-  // behind it — does the same thing: end the session. This effect notices and
+  // behind it - does the same thing: end the session. This effect notices and
   // navigates. Nothing else navigates away from here.
   //
   // `dismissTo` rather than `back`: from inside the tabs, back would only move
@@ -39,7 +39,7 @@ export default function ConnectedLayout() {
   // to the server list, or replaces onto it when there is nothing beneath (a
   // cold start straight into this route).
   //
-  // The navigator stays mounted while idle — rendering null or a <Redirect>
+  // The navigator stays mounted while idle - rendering null or a <Redirect>
   // instead would unmount it and drop the very navigation this effect is
   // dispatching.
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function ConnectedLayout() {
           <StaleBanner
             message={
               status === 'reconnecting'
-                ? 'Reconnecting — showing last known state'
+                ? 'Reconnecting - showing last known state'
                 : ConnectionErrorMessage(errorMessage)
             }
           />

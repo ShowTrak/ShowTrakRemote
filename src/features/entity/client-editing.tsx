@@ -140,8 +140,8 @@ export interface EditableRow extends ConditionRow {
 
 /**
  * The conditions table of a monitored item, editable: a tick per condition, a
- * value where the condition has one. Each change is committed at once — a tick
- * as it is tapped, a typed value when the keyboard is dismissed — and the next
+ * value where the condition has one. Each change is committed at once - a tick
+ * as it is tapped, a typed value when the keyboard is dismissed - and the next
  * push from the server redraws the table from what was actually stored.
  */
 export function EditableConditions({
@@ -396,8 +396,8 @@ function CommitInput({
  * action: it works in Show mode, and the server may refuse it under this
  * device's permissions, which RunReported reports.
  *
- * The slider sends once, on release — one request per gesture, not one per
- * pixel — and shows the dragged level until the next report replaces it.
+ * The slider sends once, on release - one request per gesture, not one per
+ * pixel - and shows the dragged level until the next report replaces it.
  */
 export function AudioLevelControl({
   uuid,
@@ -513,7 +513,7 @@ const DEFAULT_GRACE = -1;
 /**
  * The Info tab's editor. Starts from the full record the tab already read
  * (GetClient), and re-reads it just before saving so only what the operator
- * changed is sent — never a stale copy of a field someone changed at the desk.
+ * changed is sent - never a stale copy of a field someone changed at the desk.
  */
 export function InfoEditor({
   client,

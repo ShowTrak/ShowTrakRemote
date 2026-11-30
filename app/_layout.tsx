@@ -23,7 +23,7 @@ import { ThemeContext, useSystemPalette, useTheme } from '../src/ui/theme';
 const KEEP_AWAKE_TAG = 'showtrak-session';
 
 // Hold the native splash until the app has something real to show. Failing is
-// harmless — it only means the splash hides on its own schedule — so the promise
+// harmless - it only means the splash hides on its own schedule - so the promise
 // is deliberately swallowed rather than allowed to reject at module scope.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 

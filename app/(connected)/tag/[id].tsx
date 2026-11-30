@@ -1,4 +1,4 @@
-// One tag: its look and its members — the desk's Tag Manager editor.
+// One tag: its look and its members - the desk's Tag Manager editor.
 //
 // Unlike a group, a tag is edited as a DRAFT and saved with one button, as on
 // the desk: its members are a scope picked across a whole screen of ticks, and

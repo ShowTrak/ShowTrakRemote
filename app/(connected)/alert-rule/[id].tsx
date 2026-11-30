@@ -2,7 +2,7 @@
 //
 // Edited as a DRAFT and saved with one button, like a tag: a rule is a title,
 // a scope, triggers, their config and a list of actions, and they belong
-// together — a half-saved rule (new triggers, old actions) can fire on the
+// together - a half-saved rule (new triggers, old actions) can fire on the
 // wrong thing. The desk autosaves on Back instead; here leaving without Save
 // discards, and Revert is there to start again.
 //

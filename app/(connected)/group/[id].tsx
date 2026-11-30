@@ -4,8 +4,8 @@
 // is what the phone is usually asked; then the settings, behind the GROUP
 // permission. Each setting saves on its own as it is changed (colour, width,
 // key bind) or with its own button (name, slug): a group has no draft worth
-// holding, and saving piecemeal means one refused change — a key bind another
-// group already has — never takes the others down with it.
+// holding, and saving piecemeal means one refused change - a key bind another
+// group already has - never takes the others down with it.
 //
 // Membership is a property of the MEMBER, not the group, so moving a machine in
 // or out goes through that machine's own update handler (UpdateClient,

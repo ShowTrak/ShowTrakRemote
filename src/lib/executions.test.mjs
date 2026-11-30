@@ -15,6 +15,8 @@ import {
   FormatMs,
   IsQueued,
   IsSettled,
+  RetryableRequestIds,
+  ShouldAutoDismiss,
   SummariseExecutions,
   VisibleExecutions,
 } from '../../dist-test/executions.js';
@@ -118,7 +120,7 @@ test('a batch is only settled when every one of them is', () => {
   );
 });
 
-test('an empty batch is not "settled" — there is nothing to dismiss', () => {
+test('an empty batch is not "settled" - there is nothing to dismiss', () => {
   assert.equal(AllSettled([]), false);
 });
 
@@ -192,4 +194,40 @@ test('a client with no name falls back rather than reading as blank', () => {
     ExecutionClientLabel(Execution({ Client: { UUID: 'u', Nickname: null, Hostname: null } })),
     'u'
   );
+});
+
+// --- Failures and Retry --------------------------------------------------------
+
+test('a clean finish closes itself; a failure waits for the operator', () => {
+  const Done = Execution({ Status: 'Completed' });
+  const Failed = Execution({ RequestID: 'req-2', Status: 'Failed', Error: 'Exit code 1' });
+  assert.equal(ShouldAutoDismiss([Done]), true);
+  // A failure that vanishes after five seconds is one nobody saw.
+  assert.equal(ShouldAutoDismiss([Done, Failed]), false);
+  // Still running: nothing to dismiss yet.
+  assert.equal(ShouldAutoDismiss([Done, Execution({ RequestID: 'req-3' })]), false);
+  assert.equal(ShouldAutoDismiss([]), false);
+});
+
+test('only failures the server would retry are offered, in panel order', () => {
+  const List = [
+    Execution({ RequestID: 'a', Status: 'Failed' }),
+    Execution({ RequestID: 'b', Status: 'Completed' }),
+    // Housekeeping does not record what it sent, so the server cannot retry it.
+    Execution({
+      RequestID: 'c',
+      Status: 'Failed',
+      Internal: true,
+      Script: { ID: 'wol', Name: 'Wake on LAN' },
+    }),
+    // An integrated event is internal, but it is the operator's own action.
+    Execution({
+      RequestID: 'd',
+      Status: 'Failed',
+      Internal: true,
+      Script: { ID: 'evt', Name: 'Integrated Event: Power On' },
+    }),
+    Execution({ RequestID: 'e', Status: 'Failed', Client: null }),
+  ];
+  assert.deepEqual(RetryableRequestIds(List), ['a', 'd']);
 });

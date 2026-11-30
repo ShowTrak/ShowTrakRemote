@@ -3,8 +3,8 @@
 // terminal's readings, Controls and Settings.
 //
 // Two things here act rather than show, and each follows what the server lets
-// a paired phone do. A monitor's actions — the controls its check types
-// declare, like GO on a QLab check — run in Show mode as well as Edit, because
+// a paired phone do. A monitor's actions - the controls its check types
+// declare, like GO on a QLab check - run in Show mode as well as Edit, because
 // running a show is what they are for. A terminal's controls count as managing
 // it, so they need Edit mode and the monitoring permission; in Show mode the
 // tab shows them and says how to enable them.

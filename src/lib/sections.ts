@@ -19,7 +19,7 @@ export interface Section {
  * Group the entities the way the workspace is organised.
  *
  * Groups keep their configured order (Weight), because that order is a decision
- * the operator made — re-sorting alphabetically would scramble a rig laid out to
+ * the operator made - re-sorting alphabetically would scramble a rig laid out to
  * match the physical room. Empty groups are dropped: a heading with nothing
  * under it is noise on a screen this dense.
  *

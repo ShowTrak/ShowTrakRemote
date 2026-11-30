@@ -8,7 +8,7 @@
 // the same request.
 //
 // The shape is the same for every kind. A card's conditions are a flat set of
-// FIELDS — a tick is a boolean, a limit is text ('' while unticked) — read from
+// FIELDS - a tick is a boolean, a limit is text ('' while unticked) - read from
 // what the server says is being watched. The screen changes one field and asks
 // for the request that set describes. Re-marking an item that is already
 // monitored updates its conditions in place, which is what makes that work.

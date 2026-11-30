@@ -1,4 +1,4 @@
-// Demo mode — a canned workspace with no server behind it.
+// Demo mode - a canned workspace with no server behind it.
 //
 // Two problems share one solution here.
 //
@@ -13,7 +13,7 @@
 //
 // It is a CONTROLLER, not a mock: it satisfies the same surface the SDK client
 // does, so every screen runs unmodified. Nothing in the UI knows demo mode
-// exists — which is the only way this stays honest as the app grows.
+// exists - which is the only way this stays honest as the app grows.
 
 import type {
   AlertRuleView,
@@ -28,6 +28,7 @@ import type {
   ClientView,
   ClientVitalsHistory,
   DummyClientView,
+  ExecutionOutputView,
   FreeKioskCommandDef,
   FreeKioskCapture,
   FreeKioskCommandSummary,
@@ -106,7 +107,7 @@ export interface Controller {
   refreshCapabilities(): Promise<Capabilities>;
 
   // Detail reads. Optional because the demo controller has no server behind it
-  // to read from — the detail screen checks for them and shows what it has from
+  // to read from - the detail screen checks for them and shows what it has from
   // the live cache instead, rather than the demo faking a history it invented.
   getClientDetail?(uuid: string): Promise<RpcResult<ClientDetail | null>>;
   getClientHistory?(uuid: string): Promise<RpcResult<HistorySample[]>>;
@@ -145,6 +146,15 @@ export interface Controller {
     args?: Record<string, unknown>
   ): Promise<RpcResult<ResultTuple<FreeKioskCommandSummary>>>;
   freeKioskRunNow?(uuids: string[]): Promise<RpcResult<ResultTuple>>;
+
+  // The execution panel's Retry and console (server 3.32+, the remote script
+  // permission). Optional: the demo's executions are canned, with nothing to
+  // retry and no console behind them.
+  retryExecutions?(requestIds: string[]): Promise<RpcResult<ResultTuple<{ Retried: number }>>>;
+  getExecutionOutput?(
+    requestId: string,
+    afterSeq?: number
+  ): Promise<RpcResult<ResultTuple<ExecutionOutputView>>>;
   freeKioskCaptureScreenshot?(uuid: string): Promise<RpcResult<ResultTuple<FreeKioskCapture>>>;
 
   /**
@@ -353,7 +363,7 @@ const DEMO_SCRIPTS: ScriptView[] = [
  * Build a demo controller.
  *
  * `onChange` is the session's notify hook, so a demo mutation re-renders exactly
- * as a server push would — including the small delays below. Instant, always-
+ * as a server push would - including the small delays below. Instant, always-
  * successful actions would make demo mode feel unlike the real thing in the one
  * dimension a reviewer actually judges: whether the app does something.
  */

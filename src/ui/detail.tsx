@@ -1,7 +1,7 @@
 // The client panel's building blocks, as rows inside a ListCard.
 //
 // The desktop's Client Info modal has three repeated shapes, and the phone keeps
-// all three so the panel carries the same information in the same order — only
+// all three so the panel carries the same information in the same order - only
 // drawn in the Portal app's list language:
 //
 //   InfoRow   a labelled read-only value (the modal's .form-floating input)
@@ -39,7 +39,7 @@ export function InfoRow({
   last?: boolean;
 }) {
   const T = useTheme();
-  // Omitted rather than blank: a row reading "MAC address —" on an entity that
+  // Omitted rather than blank: a row reading "MAC address -" on an entity that
   // never had one is a question, not information.
   if (!value) return null;
   return (

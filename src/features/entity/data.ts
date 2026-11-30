@@ -6,7 +6,7 @@
 //
 // Reads are re-run when the screen comes into focus, when the entity's pushed
 // state changes (a push is the server saying something moved), and on a timer
-// while the entity is up — the desktop's modal polls too. Demo mode has none of
+// while the entity is up - the desktop's modal polls too. Demo mode has none of
 // these readers; a loader that finds its reader missing answers `unavailable`
 // rather than throwing, and the tab says so.
 

@@ -1,5 +1,5 @@
 // Add or edit a monitor: its name, how often it checks, how many failures it
-// takes to go offline, its group and slug — and the list of its checks, each
+// takes to go offline, its group and slug - and the list of its checks, each
 // of which opens the check editor.
 //
 // A new monitor is created with no checks (as on the desk, checks hang off a

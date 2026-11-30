@@ -1,8 +1,8 @@
 // The shapes every entity tab is built from.
 //
-// The desktop's hardware cards share one layout — title, subtitle, a pill that
+// The desktop's hardware cards share one layout - title, subtitle, a pill that
 // says whether the item is watched and whether it is well, the reasons it is
-// not, then the conditions being watched — and so do these, drawn in the app's
+// not, then the conditions being watched - and so do these, drawn in the app's
 // card style. They are read-only: watching or unwatching an item is done at the
 // desk.
 
