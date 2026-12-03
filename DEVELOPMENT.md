@@ -36,12 +36,19 @@ The Expo 57 dependency tree carries a `react-dom` peer conflict of its own
 this app and blocks every install without the flag. CI passes it for the same
 reason.
 
-### The SDK is consumed from a sibling checkout
+### Working on the SDK alongside the app
 
-`@showtrak/server-sdk` is installed as `file:../ShowTrakServer-SDK-TS` while the
-pairing API is unreleased. `metro.config.js` adds that folder to Metro's watch
-list so an edit to the SDK is picked up without a cache clear. Once the SDK ships
-to npm, both can go.
+`@showtrak/server-sdk` comes from npm. To try unreleased SDK changes, build a
+sibling checkout and link it over the npm copy:
+
+```sh
+(cd ../ShowTrakServer-SDK-TS && npm run build)
+npm install ../ShowTrakServer-SDK-TS --no-save --legacy-peer-deps
+```
+
+`metro.config.js` adds a linked SDK's folder to Metro's watch list, so an edit to
+the SDK is picked up without a cache clear. `npm install --legacy-peer-deps`
+puts the npm copy back.
 
 ## Trying it without a server
 
