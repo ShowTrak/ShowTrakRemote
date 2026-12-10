@@ -175,10 +175,17 @@ export function LiveStatusText(
   }
 }
 
-/** A client's own status line: Identifying, Starting Up, Degraded, Online, Offline. */
-export function ClientStatusText(client: ClientView): string {
+/**
+ * A client's own status line: Identifying, Starting Up, Degraded, Online, Offline.
+ *
+ * `blocked` is the word for a client that is there but not let in (Refused or
+ * Refusing, from lib/client-connection's BlockedStatusWord), said where
+ * Offline would be. Passed in so this file stays free of imports to run under
+ * the tests.
+ */
+export function ClientStatusText(client: ClientView, blocked?: string | null): string {
   if (client.Identifying) return 'Identifying';
-  if (!client.Online) return 'Offline';
+  if (!client.Online) return blocked || 'Offline';
   if (client.Degraded) return 'Degraded';
   if (client.Initialising) return 'Starting Up';
   return 'Online';

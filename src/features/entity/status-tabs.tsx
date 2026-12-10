@@ -47,6 +47,7 @@ import {
   type LiveStatus,
   type SystemCheckKey,
 } from '../../lib/entity-format';
+import { BlockedStatusWord } from '../../lib/client-connection';
 import {
   BuildMetricBuckets,
   BuildStatusBlocks,
@@ -212,7 +213,10 @@ export function ClientStatusTab({ client, data }: { client: ClientView; data: Cl
   const Interfaces = (client.NetworkStatus?.Interfaces || []).filter((Entry) => Entry.IsCritical);
   const Volumes = (client.StorageStatus?.Volumes || []).filter((Entry) => Entry.IsCritical);
 
-  const ClientState: LiveStatus = { state: LiveState(client), text: ClientStatusText(client) };
+  const ClientState: LiveStatus = {
+    state: LiveState(client),
+    text: ClientStatusText(client, BlockedStatusWord(client)),
+  };
 
   return (
     <>

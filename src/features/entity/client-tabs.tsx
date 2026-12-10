@@ -61,6 +61,12 @@ import {
   type ItemBadge,
   type SystemCheckKey,
 } from '../../lib/entity-format';
+import {
+  BlockedRemedy,
+  BlockedStatusWord,
+  ConnectionText,
+  KnowsConnection,
+} from '../../lib/client-connection';
 import { BuildMetricBuckets } from '../../lib/timeline';
 import { ListCard, SectionLink } from '../../ui/components';
 import { useCapabilities } from '../../state/hooks';
@@ -179,7 +185,13 @@ export function InfoTab({
         <InfoRow label="IP" value={client.IP || 'Unknown IP'} />
         <InfoRow label="Client ID" value={client.UUID} />
         <InfoRow label="Client Version" value={client.VersionLabel} />
-        <InfoRow label="Status" value={ClientStatusText(client)} />
+        <InfoRow label="Status" value={ClientStatusText(client, BlockedStatusWord(client))} />
+        {/* Only from a server that says how the client is connected (3.38.0+). */}
+        <InfoRow
+          label="Connection"
+          value={KnowsConnection(client) ? ConnectionText(client) : null}
+        />
+        <InfoRow label="To Put It Right" value={BlockedRemedy(client)} />
         {Integrated ? null : (
           <InfoRow
             label="Run on Launch"

@@ -12,12 +12,16 @@
 //   ONLINE   that it is up, and what it is (hostname and address)
 //   DEGRADED the reason, not just the word
 //   OFFLINE  how long it has been down, counting
+//
+// A client that is there but not let in (see lib/client-connection) is none of
+// the three: it says Refused or Refusing where Offline would be, and why.
 
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ClientStatus, ClientView } from '@showtrak/server-sdk';
 
+import { BlockedReason, BlockedStatusWord } from '../lib/client-connection';
 import { Badge } from './components';
 import { FontSize, MinTouchTarget, Radius, Spacing, useTheme } from './theme';
 
@@ -28,6 +32,14 @@ export const StatusLabel: Record<ClientStatus, string> = {
   OFFLINE: 'Offline',
   IDLE: 'Unassigned',
 };
+
+/**
+ * The word for a client's state: its status, unless it is there but not let
+ * in, which "Offline" would hide.
+ */
+export function StatusWord(client: ClientView, status: ClientStatus): string {
+  return (status === 'OFFLINE' ? BlockedStatusWord(client) : null) || StatusLabel[status];
+}
 
 /** What each entity kind is, for the operator who did not set the workspace up. */
 export const TypeLabel: Record<string, string> = {
@@ -130,6 +142,15 @@ function Subtitle({ client, status }: { client: ClientView; status: ClientStatus
       </Text>
     );
   }
+  // Refused or refusing: why, where a healthy client says what it is.
+  const Blocked = status === 'OFFLINE' ? BlockedReason(client) : null;
+  if (Blocked) {
+    return (
+      <Text style={[Styles.Subtitle, Styles.Strong, { color: T.Status.OFFLINE }]} numberOfLines={1}>
+        {Blocked}
+      </Text>
+    );
+  }
   const IsClient = String(client.Type) === 'client';
   const Detail = IsClient
     ? [client.Hostname, client.IP].filter(Boolean).join(' · ')
@@ -145,6 +166,12 @@ function Subtitle({ client, status }: { client: ClientView; status: ClientStatus
 /** What sits at a row's right: the state in its colour, or the offline counter. */
 function Trailing({ client, status }: { client: ClientView; status: ClientStatus }) {
   const T = useTheme();
+  // There, switched on and trying: a count of how long it has been "down"
+  // would say the opposite.
+  const Blocked = status === 'OFFLINE' ? BlockedStatusWord(client) : null;
+  if (Blocked) {
+    return <Text style={[Styles.TrailingLabel, { color: T.Status.OFFLINE }]}>{Blocked}</Text>;
+  }
   if (status === 'OFFLINE' && client.LastSeen) {
     return (
       <View style={Styles.Trailing}>
@@ -202,7 +229,7 @@ export function ClientRow({
   return (
     <Pressable
       accessibilityRole={showSelection ? 'checkbox' : 'button'}
-      accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
+      accessibilityLabel={`${Label}, ${StatusWord(client, status)}`}
       accessibilityState={showSelection ? { checked: selected } : undefined}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -267,7 +294,7 @@ export function ClientTile({
   return (
     <Pressable
       accessibilityRole={showSelection ? 'checkbox' : 'button'}
-      accessibilityLabel={`${Label}, ${StatusLabel[status]}`}
+      accessibilityLabel={`${Label}, ${StatusWord(client, status)}`}
       accessibilityState={showSelection ? { checked: selected } : undefined}
       onPress={onPress}
       onLongPress={onLongPress}

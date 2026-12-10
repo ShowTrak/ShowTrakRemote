@@ -33,6 +33,7 @@
     "src/lib/organisation.ts",
     "src/lib/client-edit.ts",
     "src/lib/client-conditions.ts",
-    "src/lib/alert-rules.ts"
+    "src/lib/alert-rules.ts",
+    "src/lib/client-connection.ts"
   ]
 }
